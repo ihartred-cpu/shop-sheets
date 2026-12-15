@@ -1,0 +1,20 @@
+{
+  "titleblock": "titleblock.svg",
+  "template": "shop-sheets.scdwgt",
+  "units": "in",
+  "fraction": 16,
+  "first_sheet": "1.0 PLAN",
+  "logo": { "file": "logo.png", "rect_mm": [858.21, 183.99, 892.12, 259.6] },
+  "sheet_number": { "at_mm": [875.19, 21.17], "cap_mm": 9, "text": "1.0" },
+  "title": { "at_mm": [436.44, 13.93], "cap_mm": 7 },
+  "parties": [
+    { "label": "Client", "at_mm": [875.18, 454.7], "angle": 90 },
+    { "label": "Contractor", "at_mm": [875.18, 326.09], "angle": 90 }
+  ],
+  "party_text": { "caps_mm": [6.5, 4.5, 4.5], "lines_mm": [10, 0, -9] },
+  "plan": { "scale": "1:12", "at_mm": [300, 380], "schedule_at_mm": [560, 470], "schedule_cap_mm": 4, "label_cap_mm": 6 },
+  "codes": {
+    "base": "BASE", "tall": "TALL", "upper": "UPPER", "drawers": "DWR STACK {n}",
+    "door_drawer": "DR / DWR", "corner_l": "CORNER L", "corner_d": "CORNER D", "tall_from_in": 60
+  }
+}

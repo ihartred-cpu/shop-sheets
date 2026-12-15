@@ -1,0 +1,6 @@
+{
+  "entry": "new_sheet",
+  "params": {"job": "100", "area": "KITCHEN"},
+  "grants": {"command_groups": ["file"], "folders": [{"name": "shop", "read": true, "write": true, "from": "shop"}]},
+  "expect": {"error": "any", "message": "Set up title block"}
+}

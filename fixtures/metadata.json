@@ -1,0 +1,166 @@
+{
+ "Base": {
+  "metadata": {
+   "io.github.tomasdjo.woodwork": {
+    "entry": "cabinet",
+    "params": {
+     "shape": "box",
+     "width": 24,
+     "height": 34.5,
+     "depth": 23.625,
+     "doors": 1,
+     "drawers": 0,
+     "shelves": 1,
+     "wall_mount": "none",
+     "units": "in",
+     "name": "Base"
+    }
+   }
+  },
+  "name": "Base"
+ },
+ "Base 2": {
+  "metadata": {
+   "io.github.tomasdjo.woodwork": {
+    "entry": "cabinet",
+    "params": {
+     "shape": "box",
+     "width": 18,
+     "height": 34.5,
+     "depth": 23.625,
+     "doors": 0,
+     "drawers": 3,
+     "wall_mount": "none",
+     "units": "in",
+     "name": "Base 2"
+    },
+    "link": {
+     "place": "right",
+     "to": "Base"
+    }
+   }
+  },
+  "name": "Base 2"
+ },
+ "Sink": {
+  "metadata": {
+   "io.github.tomasdjo.woodwork": {
+    "entry": "cabinet",
+    "params": {
+     "shape": "box",
+     "width": 36,
+     "height": 34.5,
+     "depth": 23.625,
+     "doors": 2,
+     "drawers": 0,
+     "shelves": 1,
+     "wall_mount": "none",
+     "units": "in",
+     "name": "Sink"
+    },
+    "link": {
+     "place": "right",
+     "to": "Base 2"
+    }
+   }
+  },
+  "name": "Sink"
+ },
+ "Corner": {
+  "metadata": {
+   "io.github.tomasdjo.woodwork": {
+    "entry": "corner",
+    "params": {
+     "shape": "L-shaped",
+     "width": 36,
+     "return": 36,
+     "height": 34.5,
+     "depth": 23.625,
+     "doors": "hinged left",
+     "shelves": 1,
+     "corner": "right",
+     "wall_mount": "none",
+     "units": "in",
+     "name": "Corner"
+    },
+    "link": {
+     "place": "right",
+     "to": "Sink"
+    }
+   }
+  },
+  "name": "Corner"
+ },
+ "Tall": {
+  "metadata": {
+   "io.github.tomasdjo.woodwork": {
+    "entry": "cabinet",
+    "params": {
+     "shape": "box",
+     "width": 24,
+     "height": 84,
+     "depth": 23.625,
+     "doors": 2,
+     "drawers": 0,
+     "shelves": 4,
+     "wall_mount": "none",
+     "units": "in",
+     "name": "Tall"
+    },
+    "link": {
+     "place": "left",
+     "to": "Base"
+    }
+   }
+  },
+  "name": "Tall"
+ },
+ "Return": {
+  "metadata": {
+   "io.github.tomasdjo.woodwork": {
+    "entry": "cabinet",
+    "params": {
+     "shape": "box",
+     "width": 30,
+     "height": 34.5,
+     "depth": 23.625,
+     "doors": 2,
+     "drawers": 1,
+     "shelves": 1,
+     "wall_mount": "none",
+     "units": "in",
+     "name": "Return"
+    },
+    "link": {
+     "place": "right",
+     "to": "Corner"
+    }
+   }
+  },
+  "name": "Return"
+ },
+ "Upper": {
+  "metadata": {
+   "io.github.tomasdjo.woodwork": {
+    "entry": "cabinet",
+    "params": {
+     "shape": "box",
+     "width": 36,
+     "height": 30,
+     "depth": 14,
+     "doors": 2,
+     "drawers": 0,
+     "shelves": 1,
+     "wall_mount": "rail",
+     "units": "in",
+     "name": "Upper"
+    },
+    "link": {
+     "place": "above",
+     "to": "Sink"
+    }
+   }
+  },
+  "name": "Upper"
+ }
+}

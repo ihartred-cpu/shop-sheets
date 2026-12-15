@@ -1,0 +1,6 @@
+/target
+/dist
+/package/*.wasm
+*.zip
+# a shop's own title block, logo and settings live outside the repo
+/shop/
