@@ -14,6 +14,8 @@ use serde_json::{json, Value};
 pub const WOODWORK: &str = "io.github.tomasdjo.woodwork";
 /// The component that holds Woodwork's hardware definitions, hidden in the view.
 const HARDWARE: &str = "Woodwork hardware";
+/// A cabinet this far off the floor (mm) is an upper, also without a wall mount.
+const UPPER_FROM: f64 = 600.0;
 
 /// A body's world box, min and max.
 pub type Box3 = [[f64; 3]; 2];
@@ -161,10 +163,13 @@ pub fn layout(mut cabinets: Vec<Cabinet>, hardware: Option<u64>) -> Layout {
         let want = format!("{} {s}", c.name);
         c.bodies.iter().find(|(n, _)| *n == want).map(|(_, b)| *b)
     };
+    let bottom = |c: &Cabinet| c.bodies.iter().map(|(_, b)| b[0][2]).reduce(f64::min);
+    // the floor is z = 0, or lower if a cabinet stands lower
+    let floor = cabinets.iter().filter_map(bottom).fold(0.0, f64::min);
     let mut known = vec![false; cabinets.len()];
     for (i, c) in cabinets.iter_mut().enumerate() {
         let mount = c.params["wall_mount"].as_str().unwrap_or("none");
-        c.upper = mount != "none";
+        c.upper = mount != "none" || bottom(c).is_some_and(|z| z - floor > UPPER_FROM);
         if let (Some(l), Some(r)) = (side(c, "Side L"), side(c, "Side R")) {
             if let Some((u, f)) = facing(&l, &r) {
                 (c.u, c.front, known[i]) = (u, f, true);
@@ -563,6 +568,16 @@ pub(crate) mod tests {
             (n("RIGHT WALL"), vec![(6, n("Return"))]),
             (n("BACK WALL"), vec![(7, n("Upper"))]),
         ]);
+    }
+
+    #[test]
+    fn an_upper_without_a_wall_mount_is_one_by_its_height() {
+        let l = kitchen();
+        let mut cabinets = l.cabinets.clone();
+        for c in &mut cabinets {
+            c.params["wall_mount"] = json!("none");
+        }
+        assert_eq!(named(&layout(cabinets, None)), named(&l));
     }
 
     #[test]
