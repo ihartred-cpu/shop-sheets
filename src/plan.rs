@@ -349,7 +349,7 @@ pub fn end_at(c: &Cabinet, u: [f64; 2], s: f64, top: bool) -> Option<[f64; 3]> {
 }
 
 /// The points of a run's chain dimension, each on a body of its cabinet: the run's near end,
-/// then each cabinet's far end. A run that starts against a corner cabinet of another run
+/// then each cabinet's far end, and the near end of a cabinet with an opening before it. A run that starts against a corner cabinet of another run
 /// starts at that corner's far side, so the dimension reads the corner's leg too.
 pub fn chain(l: &Layout, r: &RunOf) -> Vec<(u64, [f64; 3])> {
     chain_at(l, r, true)
@@ -376,8 +376,18 @@ pub fn chain_at(l: &Layout, r: &RunOf, top: bool) -> Vec<(u64, [f64; 3])> {
     if let Some(p) = end(c0, c0.u, -1.0) {
         points.push((c0.occurrence, p));
     }
-    for &i in &r.cabinets {
+    for (k, &i) in r.cabinets.iter().enumerate() {
         let c = &l.cabinets[i];
+        // an opening before it (a range, a dishwasher, a fridge): its near end too, so the
+        // opening reads as a width of its own
+        if k > 0 {
+            if let (Some(&(_, last)), Some(near)) = (points.last(), end(c, c0.u, -1.0)) {
+                let along = |p: [f64; 3]| dot([p[0], p[1]], c0.u);
+                if along(near) - along(last) > 1.0 {
+                    points.push((c.occurrence, near));
+                }
+            }
+        }
         if let Some(p) = end(c, c0.u, 1.0) {
             points.push((c.occurrence, p));
         }
@@ -583,6 +593,25 @@ pub(crate) mod tests {
         };
         assert_eq!(gaps(&l.runs[0]), vec![24.0, 24.0, 18.0, 36.0, 36.0]);
         assert_eq!(gaps(&l.runs[1]), vec![36.0, 30.0]);
+    }
+
+    #[test]
+    fn an_opening_reads_as_its_own_width() {
+        // a 30 in range opening between Base 2 and the Sink: the Sink and Corner move along
+        let mut l = kitchen();
+        let shift = 762.0;
+        for c in l.cabinets.iter_mut().filter(|c| c.name == "Sink" || c.name == "Corner") {
+            for (_, b) in c.bodies.iter_mut() {
+                b[0][0] += shift;
+                b[1][0] += shift;
+            }
+        }
+        let p = chain(&l, &l.runs[0]);
+        let u = l.cabinets[l.runs[0].cabinets[0]].u;
+        let gaps: Vec<f64> = p.windows(2)
+            .map(|w| ((dot([w[1].1[0], w[1].1[1]], u) - dot([w[0].1[0], w[0].1[1]], u)) / 25.4 * 16.0).round() / 16.0)
+            .collect();
+        assert_eq!(gaps, vec![24.0, 24.0, 18.0, 30.0, 36.0, 36.0]);
     }
 
     #[test]

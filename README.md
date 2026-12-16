@@ -43,7 +43,7 @@ A front view of each wall's cabinets, bases and uppers together, on a sheet of t
 - the heights on its right: the base, the gap to the uppers, and the uppers;
 - its name and scale under it ("BACK WALL ELEVATION").
 
-They are drawn at the shop's elevation scale (3/4" = 1'-0" by default), or a smaller one if the walls don't fit on the sheet. A run that starts at a corner cabinet shows the corner too, so its first width reads from the corner's far side, as on the plan. To draw them again, delete the sheet first.
+They are drawn at the shop's elevation scale (3/4" = 1'-0" by default), or a smaller one if the walls don't fit on the sheet. A run that starts at a corner cabinet shows the corner too, so its first width reads from the corner's far side, as on the plan. An opening between cabinets (a range, a dishwasher) is a width of its own, on the elevations and the plan. To draw them again, delete the sheet first.
 
 ![Wall elevations](docs/elevations.png)
 
