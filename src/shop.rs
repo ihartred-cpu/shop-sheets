@@ -5,7 +5,7 @@
 
 use serde_json::Value;
 
-/// The folder grant every file goes through, as `grant:shop/<file>`.
+/// The folder grant the plugin reads `shop.json` and the template's files through.
 pub const GRANT: &str = "shop";
 pub const FILE: &str = "shop.json";
 
@@ -22,6 +22,9 @@ pub struct Party {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Shop {
+    /// The shop folder's own path, when `shop.json` gives it; else the plugin asks SolidCraft
+    /// which folder the user granted (`plugin.grants`).
+    pub folder: Option<String>,
     pub titleblock: String,
     pub template: String,
     pub logo: Option<(String, [f64; 4])>,
@@ -45,6 +48,10 @@ pub struct Shop {
     pub schedule_cap: f64,
     pub label_cap: f64,
     pub codes: Codes,
+    /// Whether Job info writes what is typed in capitals, as shop drawings are lettered.
+    pub uppercase: bool,
+    /// Where an assembly sheet puts its parts (see `assembly::Regions`): null for the default.
+    pub assembly: Value,
 }
 
 /// The words for each kind of cabinet, as the plan and schedule write them.
@@ -141,6 +148,7 @@ impl Shop {
         }
         let plan = &v["plan"];
         Ok(Shop {
+            folder: v["folder"].as_str().map(String::from),
             titleblock: text(&v, "titleblock", "titleblock.svg"),
             template: text(&v, "template", "shop-sheets.scdwgt"),
             logo,
@@ -164,19 +172,23 @@ impl Shop {
             schedule_cap: num(plan, "schedule_cap_mm", 4.0),
             label_cap: num(plan, "label_cap_mm", 6.0),
             codes,
+            uppercase: v["uppercase"].as_bool().unwrap_or(true),
+            assembly: v["assembly"].clone(),
         })
     }
 
-    /// The template's path as a command takes it.
-    pub fn template_path(&self) -> String {
-        format!("grant:{GRANT}/{}", self.template)
+    /// A file in the shop folder `folder` (its absolute path), as a drawing command takes it:
+    /// SolidCraft's drawing commands read plain paths, not `grant:` names.
+    pub fn file(folder: &str, name: &str) -> String {
+        let sep = if folder.contains('\\') { '\\' } else { '/' };
+        format!("{}{sep}{name}", folder.trim_end_matches(['\\', '/']))
     }
 
     /// The template file the title block's SVG is imported to, before the plugin adds its own
     /// parts and saves it as `template`.
-    pub fn imported_path(&self) -> String {
+    pub fn imported(&self) -> String {
         let stem = self.template.rsplit_once('.').map_or(&*self.template, |(s, _)| s);
-        format!("grant:{GRANT}/{stem}-titleblock.scdwg")
+        format!("{stem}-titleblock.scdwg")
     }
 }
 
@@ -196,8 +208,9 @@ mod tests {
     #[test]
     fn defaults_fill_an_empty_file() {
         let s = Shop::parse("{}").unwrap();
-        assert_eq!(s.template_path(), "grant:shop/shop-sheets.scdwgt");
-        assert_eq!(s.imported_path(), "grant:shop/shop-sheets-titleblock.scdwg");
+        assert_eq!(s.imported(), "shop-sheets-titleblock.scdwg");
+        assert_eq!(Shop::file("C:\\shop\\", "logo.png"), "C:\\shop\\logo.png");
+        assert_eq!(Shop::file("/tmp/shop", "logo.png"), "/tmp/shop/logo.png");
         assert_eq!(s.units, "in");
         assert_eq!(s.codes.drawers, "DWR STACK {n}");
         assert!(s.logo.is_none() && s.parties.is_empty());

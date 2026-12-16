@@ -1,33 +1,85 @@
 # Shop Sheets
 
-Shop drawing sheets for [SolidCraft](https://solidcraft.io) on your own title block. Shop Sheets has three functions:
+Shop drawing sheets for [SolidCraft](https://solidcraft.io), on your own title block. Model the cabinets with the [Woodwork](https://github.com/TomasDJo/solidcraft-woodwork) plugin, start a drawing from your template, and Shop Sheets fills it in: the job information, a numbered plan with run dimensions, a cabinet schedule, and an assembly sheet for each cabinet.
 
-- **Set up title block**: turns your shop's title block (an SVG) into a SolidCraft drawing template. The template carries client and contractor panels, the sheet number, and a title along the bottom made from the job number and area.
-- **New sheet**: starts a drawing of the open design from that template. It fills in the job number, area, client and contractor, and places your logo.
-- **Plan + schedule**: draws a top view of the cabinets made with the [Woodwork](https://github.com/TomasDJo/solidcraft-woodwork) plugin. It numbers them wall by wall (uppers in brackets) and names each one (TALL, BASE, DWR STACK 3, CORNER L...). It adds chain and overall dimensions along each run, and writes the cabinet schedule (number, name, W x H x D, doors, drawers, shelves).
+![A 24 x 36 sheet filled in by Shop Sheets](docs/sheet.png)
+
+*A sample kitchen on the example Arch D (24 x 36 in) title block. The two commands below filled in or drew everything on it except the title block itself.*
+
+## What it does
+
+Shop Sheets adds three commands under **Plugins › Shop Sheets** and to the ribbon.
+
+### Job info
+
+It fills in the open drawing:
+
+- the job number and area, which the title block and the title along the bottom read;
+- the client and contractor blocks (name, street, city);
+- the sheet number.
+
+By default it writes what you type in capitals.
+
+![The title block's job cells after Job info](docs/title-block.png)
+
+### Plan + schedule
+
+It draws a top view of the Woodwork cabinets on the open drawing:
+
+- **Numbers** each cabinet wall by wall, with uppers in brackets, and names it (TALL, BASE, DWR STACK 3, CORNER L...).
+- **Dimensions** each run with chain and overall dimensions.
+- **Writes the schedule:** number, name, W x H x D, and doors, drawers and shelves.
+
+![The plan and cabinet schedule](docs/plan-schedule.png)
 
 It works in inches with fractions to 1/16, as a US cabinet shop draws, or in mm.
 
+### Assembly sheets
+
+A sheet per cabinet for the people who build it, on the open drawing (start it from your 11 x 17 template). Choose **Selected** (the cabinets selected in the model, Ctrl for several) or **All**. Each sheet has:
+
+- a header: the cabinet's number on the plan, its name, size and quantity (`4  BASE  36 W x 34-1/2 H x 23-5/8 D  QTY 1`);
+- its parts down the left, alike ones counted together (Door L and Door R are DOOR x 2);
+- an axo view of the cabinet alone, seen from its own front right, at the largest shop scale that fits, with its width, depth and height in true length;
+- its size, contents, wall and scale under the view.
+
+![An assembly sheet](docs/assembly-sheet.png)
+
+The first sheet is used for the first cabinet if nothing is on it yet. The others are added after the last sheet and take its paper and title block. Running it again adds only the cabinets that have no sheet yet. The sheet names are the plan's numbers and names, so they match the plan.
+
+**Title block:** a new sheet takes the title block of the sheet before it when the title block is a SolidCraft title block. A title block imported as lines (an SVG) stays on the first sheet only.
+
+**Part sizes** are read from each part's box, so a shaped part shows its overall size. Cut sizes, grain and banding come once Woodwork can give its cut list as rows.
+
+The plan above is drawn from this model:
+
+![The sample kitchen in SolidCraft](docs/kitchen-model.png)
+
+**Why you start the drawing yourself:** SolidCraft 0.64 lets no plugin read a drawing template or an image file. So you start each drawing from your template by hand (and place your logo), and Shop Sheets fills it in.
+
 ## Your shop folder
 
-The first time you install Shop Sheets, it asks for one folder, its **shop** folder. That folder holds your shop's own files, and the plugin reads and writes nothing outside it:
+The first time you install Shop Sheets, it asks for one folder, its **shop** folder. That folder holds your shop's own files, and the plugin reads nothing outside it. It writes nothing to it either.
 
 | File | What it is |
 |---|---|
 | `shop.json` | Where things go on your sheet, the units, and the words the plan uses. Each key is optional. |
-| `titleblock.svg` | Your title block: line work, with labels drawn as lines or set as horizontal text. |
-| `logo.png` | Your logo, as it should stand in its panel. |
-| `shop-sheets.scdwgt` | The template that Set up title block writes. |
+| `titleblock.svg` | Your title block as an SVG (optional): what you import when you make your drawing template. |
+| `logo.png` | Your logo (optional), to place on each new drawing. |
 
 To start, copy `examples/arch-d/` into your shop folder. It is a 24 x 36 in (Arch D) sheet with a title strip down the right edge. To use your own sheet, replace `titleblock.svg` and `logo.png`, then set the positions in `shop.json` to match.
 
-### Drawing your title block
+### Your drawing template
 
-`drawing.template.import` brings in the SVG's line work and its horizontal text. It has these limits:
+Make the template once, by hand in SolidCraft:
 
-- **Turned text is skipped.** Draw turned text as line work instead. `tools/make_titleblock.py` shows how to do that with a single-stroke font.
-- **Text is always left-aligned.** Alignment set in the SVG is ignored.
-- **Job fields:** to have a text follow the job, mark it with `data-field`. Use `project` for the job number, `description` for the area, `date_of_issue` for the date, and `created_by` for the drafter.
+1. Import your title block SVG (**Import Drawing Template**).
+2. Add your client and contractor blocks as a symbol with the prompts Name, Street and City, placed where `shop.json`'s `parties` say.
+3. Add a note for the sheet number at `sheet_number.at_mm`.
+4. Add the title along the bottom: a note made of the fields `properties.project` and `properties.description`.
+5. Save it with **Save as Drawing Template**.
+
+`tools/make_titleblock.py` shows how to turn a title block into an SVG with single-stroke lettering. SolidCraft's importer skips turned text and ignores alignment.
 
 ### shop.json
 
@@ -36,8 +88,8 @@ Positions are in mm from the sheet's lower-left corner.
 | Key | Default | What it does |
 |---|---|---|
 | `titleblock` | `titleblock.svg` | Your title block's file. |
-| `template` | `shop-sheets.scdwgt` | The template file Set up title block writes. |
 | `units`, `fraction` | `in`, `16` | `in` writes fractions to 1/`fraction`; `mm` writes whole mm. |
+| `uppercase` | `true` | Job info writes what you type in capitals. |
 | `first_sheet` | `1.0 PLAN` | The first sheet's name. |
 | `logo` | none | `{"file", "rect_mm": [x0, y0, x1, y1]}`. |
 | `sheet_number` | `{"at_mm": [875.19, 21.17], "cap_mm": 9, "text": "1.0"}` | Where the sheet number goes, and the number a new drawing starts with. |
@@ -45,20 +97,24 @@ Positions are in mm from the sheet's lower-left corner.
 | `parties` | none | `[{"label": "Client", "at_mm", "angle": 90}, ...]`: the name/street/city blocks. |
 | `plan` | `{"scale": "1:12", "at_mm": [300, 380], "schedule_at_mm": [560, 470]}` | The plan's scale and where it goes, and where the schedule goes. |
 | `codes` | see `examples/arch-d/shop.json` | The words for base, tall, upper, drawer stack, door/drawer and corner cabinets, and the height (in inches) from which a cabinet counts as tall. |
+| `assembly` | laid out from the sheet's size | Where an assembly sheet puts things: `header_at_mm`, `parts_mm` and `picture_mm` (`[x0, y0, x1, y1]`), `specs_at_mm`, `cap_mm`, `header_cap_mm`. Any you leave out is laid out to keep clear of a title strip down the right edge. |
 
 ## Using it
 
 1. Install the plugin, and pick your shop folder when SolidCraft asks for it.
-2. Run **Plugins › Shop Sheets › Set up title block** once. Run it again whenever you change your title block or `shop.json`.
-3. Model the kitchen with Woodwork.
-4. Run **New sheet** and fill in the job number, area, client and contractor.
+2. Model the kitchen with Woodwork.
+3. Start a drawing from your template, and place your logo.
+4. Run **Plugins › Shop Sheets › Job info**: job number, area, client, contractor.
 5. Run **Plan + schedule**. It draws on the open drawing, or on the design's last drawing if none is open.
+6. For assembly sheets, start another drawing from your 11 x 17 template, select the cabinets you want (or choose All in the form), and run **Assembly sheets**.
 
 How the plan sorts cabinets into runs:
 
 - **Walls:** cabinets that face the same way, with their backs within 150 mm of each other, form one run. A run is named for the wall it stands against, with the plan's back wall at the top.
 - **Corner cabinets:** a corner cabinet joins the run of the cabinet it was placed against.
 - **Corner dimensions:** the next run's dimensions start at the far side of the corner cabinet, so they include its leg.
+
+The live preview in Job info's and Plan's forms uses the example settings, because SolidCraft gives a preview no access to your shop folder. The real run uses yours. Assembly sheets has no preview: it makes sheets.
 
 ## Building
 
@@ -81,6 +137,8 @@ The script does these steps:
 5. Writes `dist\shop-sheets-<version>.zip`.
 
 To install it, open **Preferences › Plugins › Install plugin…** and pick the zip.
+
+The pictures in `docs/` come from `package/tests/kitchen.sc` with the example title block.
 
 ## Licence
 

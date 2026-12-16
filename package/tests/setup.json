@@ -1,5 +1,0 @@
-{
-  "entry": "setup",
-  "grants": {"command_groups": ["file"], "folders": [{"name": "shop", "read": true, "write": true, "from": "shop"}]},
-  "expect": {"reply": {"result": {"parties": 2}}, "files": ["shop/shop-sheets.scdwgt"]}
-}

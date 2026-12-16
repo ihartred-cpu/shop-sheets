@@ -1,0 +1,17 @@
+{
+  "tag": "DF01",
+  "title": "Doors and drawer fronts",
+  "description": "Every door and drawer front by size, tallest first, with the cabinets each is for.",
+  "table": "fronts",
+  "group_by": ["length", "width", "thickness"],
+  "sort": ["-length", "-width"],
+  "columns": [
+    {"field": "qty", "title": "QTY", "total": "count"},
+    {"field": "length", "title": "HEIGHT"},
+    {"field": "width", "title": "WIDTH"},
+    {"field": "thickness", "title": "THICK"},
+    {"field": "cabinet", "title": "CABINETS", "total": "cabinets"}
+  ],
+  "paper": "letter",
+  "outputs": ["pdf", "csv"]
+}

@@ -1,6 +1,22 @@
 {
   "entry": "plan",
   "design": "kitchen.sc",
-  "grants": {"command_groups": ["file"], "folders": [{"name": "shop", "read": true, "write": true, "from": "shop"}]},
-  "expect": {"reply": {"result": {"cabinets": 7, "scale": "1:12"}}}
+  "grants": {
+    "folders": [
+      {
+        "name": "shop",
+        "read": true,
+        "write": false,
+        "from": "shop"
+      }
+    ]
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "cabinets": 7,
+        "scale": "1:12"
+      }
+    }
+  }
 }

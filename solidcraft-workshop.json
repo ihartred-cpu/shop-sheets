@@ -3,16 +3,41 @@
   "id": "shop-sheets",
   "name": "Shop Sheets",
   "kind": "plugin",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "licence": "MIT",
   "min_app_version": "0.64.0",
-  "summary": "Shop drawing sheets on your own title block: a plan of your Woodwork cabinets, numbered by wall, with run dimensions and a cabinet schedule.",
+  "summary": "Shop drawing sheets on your own title block: a numbered plan of your Woodwork cabinets with run dimensions and a cabinet schedule, and an assembly sheet per cabinet.",
   "description": "README.md",
   "category": "productivity",
-  "tags": ["woodworking", "cabinets", "shop drawings", "title block", "kitchen", "drawings"],
-  "permissions": ["files:read", "files:write", "commands:component", "commands:inspect", "commands:drawing", "commands:file"],
+  "tags": [
+    "woodworking",
+    "cabinets",
+    "shop drawings",
+    "title block",
+    "kitchen",
+    "drawings",
+    "assembly sheets"
+  ],
+  "permissions": [
+    "files:read",
+    "commands:selection",
+    "commands:component",
+    "commands:model",
+    "commands:inspect",
+    "commands:drawing"
+  ],
   "files": [
-    {"asset": "shop-sheets-0.1.0.zip", "role": "package"},
-    {"path": "docs/workshop-card.png", "role": "image"}
+    {
+      "asset": "shop-sheets-0.2.0.zip",
+      "role": "package"
+    },
+    {
+      "path": "docs/sheet.png",
+      "role": "image"
+    },
+    {
+      "path": "docs/plan-schedule.png",
+      "role": "image"
+    }
   ]
 }

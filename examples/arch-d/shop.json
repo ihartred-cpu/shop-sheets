@@ -3,6 +3,7 @@
   "template": "shop-sheets.scdwgt",
   "units": "in",
   "fraction": 16,
+  "uppercase": true,
   "first_sheet": "1.0 PLAN",
   "logo": { "file": "logo.png", "rect_mm": [858.21, 183.99, 892.12, 259.6] },
   "sheet_number": { "at_mm": [875.19, 21.17], "cap_mm": 9, "text": "1.0" },

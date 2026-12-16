@@ -1,68 +1,188 @@
 {
   "id": "shop-sheets",
   "name": "Shop Sheets",
-  "version": "0.1.0",
-  "description": "Shop drawing sheets on your own title block: a new sheet per job, a numbered plan of the Woodwork cabinets with run dimensions, and a cabinet schedule.",
-  "capabilities": ["commands@0.2"],
-  "updates": {"github": "ihartred-cpu/shop-sheets"},
+  "version": "0.2.0",
+  "description": "Shop drawing sheets on your own title block: fill in a job's sheet, a numbered plan of the Woodwork cabinets with run dimensions and a cabinet schedule, and an assembly sheet per cabinet.",
+  "capabilities": [
+    "commands@0.2"
+  ],
+  "updates": {
+    "github": "ihartred-cpu/shop-sheets"
+  },
   "runtime": {
     "module": "shop-sheets.wasm",
     "commands": [
-      "component.list", "component.metadata", "inspect.measure",
-      "drawing.inspect", "drawing.list", "drawing.open", "drawing.create", "drawing.set", "drawing.delete", "drawing.properties.set",
-      "drawing.template.import", "drawing.template.save",
-      "drawing.symbol.define", "drawing.symbol.place", "drawing.symbol.placed.edit",
-      "drawing.note.add", "drawing.note.edit", "drawing.note.inspect",
-      "drawing.image.add", "drawing.view.base", "drawing.dimension.add"
+      "plugin.preview",
+      "component.list",
+      "component.metadata",
+      "inspect.measure",
+      "drawing.list",
+      "drawing.open",
+      "drawing.inspect",
+      "drawing.set",
+      "drawing.properties.set",
+      "drawing.symbol.placed.edit",
+      "drawing.note.add",
+      "drawing.note.edit",
+      "drawing.note.inspect",
+      "drawing.view.base",
+      "drawing.dimension.add",
+      "selection.get",
+      "drawing.sheet.add",
+      "drawing.sheet.set",
+      "model.edges"
     ],
     "entries": [
       {
-        "name": "setup",
-        "label": "Set up title block",
+        "name": "job-info",
         "effect": "edit",
-        "slots": [{"kind": "menu", "name": "Shop Sheets"}],
-        "input_schema": {"type": "object", "properties": {}}
-      },
-      {
-        "name": "new_sheet",
-        "label": "New sheet",
-        "effect": "edit",
-        "slots": [{"kind": "menu", "name": "Shop Sheets"}, {"kind": "ribbon", "name": "Shop Sheets"}],
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Job info"
+          },
+          {
+            "kind": "ribbon",
+            "name": "Job info"
+          }
+        ],
         "input_schema": {
-          "type": "object", "x-solidcraft-field-order": "declared",
-          "required": ["job"],
+          "type": "object",
+          "x-solidcraft-field-order": "declared",
+          "required": [
+            "job"
+          ],
           "properties": {
-            "job": {"type": "string", "title": "Job No.", "default": ""},
-            "area": {"type": "string", "title": "Area", "default": "", "description": "Kitchen, Master bath..."},
-            "sheet_number": {"type": "string", "title": "Sheet", "default": "1.0"},
-            "client_name": {"type": "string", "title": "Client", "default": ""},
-            "client_street": {"type": "string", "title": "Client street", "default": ""},
-            "client_city": {"type": "string", "title": "Client city", "default": ""},
-            "contractor_name": {"type": "string", "title": "Contractor", "default": ""},
-            "contractor_street": {"type": "string", "title": "Contractor street", "default": ""},
-            "contractor_city": {"type": "string", "title": "Contractor city", "default": ""}
+            "job": {
+              "type": "string",
+              "title": "Job No.",
+              "default": ""
+            },
+            "area": {
+              "type": "string",
+              "title": "Area",
+              "default": "",
+              "description": "Kitchen, Master bath..."
+            },
+            "sheet_number": {
+              "type": "string",
+              "title": "Sheet",
+              "default": "1.0"
+            },
+            "client_name": {
+              "type": "string",
+              "title": "Client",
+              "default": ""
+            },
+            "client_street": {
+              "type": "string",
+              "title": "Client street",
+              "default": ""
+            },
+            "client_city": {
+              "type": "string",
+              "title": "Client city",
+              "default": ""
+            },
+            "contractor_name": {
+              "type": "string",
+              "title": "Contractor",
+              "default": ""
+            },
+            "contractor_street": {
+              "type": "string",
+              "title": "Contractor street",
+              "default": ""
+            },
+            "contractor_city": {
+              "type": "string",
+              "title": "Contractor city",
+              "default": ""
+            }
           }
         }
       },
       {
         "name": "plan",
-        "label": "Plan + schedule",
         "effect": "edit",
-        "slots": [{"kind": "menu", "name": "Shop Sheets"}, {"kind": "ribbon", "name": "Shop Sheets"}],
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Plan + schedule"
+          },
+          {
+            "kind": "ribbon",
+            "name": "Plan + schedule"
+          }
+        ],
         "input_schema": {
-          "type": "object", "x-solidcraft-field-order": "declared",
+          "type": "object",
+          "x-solidcraft-field-order": "declared",
           "properties": {
-            "scale": {"type": "string", "title": "Scale", "default": "", "description": "1:12 is 1\" = 1'-0\". Empty: the shop's."},
-            "dimensions": {"type": "boolean", "title": "Run dimensions", "default": true},
-            "schedule": {"type": "boolean", "title": "Cabinet schedule", "default": true}
+            "scale": {
+              "type": "string",
+              "title": "Scale",
+              "default": "",
+              "description": "1:12 is 1\" = 1'-0\". Empty: the shop's."
+            },
+            "dimensions": {
+              "type": "boolean",
+              "title": "Run dimensions",
+              "default": true
+            },
+            "schedule": {
+              "type": "boolean",
+              "title": "Cabinet schedule",
+              "default": true
+            }
+          }
+        }
+      },
+      {
+        "name": "assembly",
+        "effect": "edit",
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Assembly sheets"
+          },
+          {
+            "kind": "ribbon",
+            "name": "Assembly sheets"
+          }
+        ],
+        "input_schema": {
+          "type": "object",
+          "x-solidcraft-field-order": "declared",
+          "x-solidcraft-preview": false,
+          "properties": {
+            "cabinets": {
+              "type": "string",
+              "title": "Cabinets",
+              "enum": [
+                "selected",
+                "all"
+              ],
+              "default": "selected",
+              "description": "Selected: the cabinets selected in the model (Ctrl for several). All: every Woodwork cabinet."
+            }
           }
         }
       }
     ],
     "permissions": {
-      "command_groups": ["file"],
-      "files": [{"name": "shop", "read": true, "write": true}]
+      "files": [
+        {
+          "name": "shop",
+          "read": true,
+          "write": false
+        }
+      ]
     },
-    "limits": {"fuel": 5000000000, "memory_mib": 64, "deadline_ms": 30000}
+    "limits": {
+      "fuel": 5000000000,
+      "memory_mib": 64,
+      "deadline_ms": 30000
+    }
   }
 }

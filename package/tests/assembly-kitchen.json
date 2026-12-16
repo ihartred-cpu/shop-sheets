@@ -1,0 +1,24 @@
+{
+  "entry": "assembly",
+  "design": "kitchen.sc",
+  "params": {
+    "cabinets": "all"
+  },
+  "grants": {
+    "folders": [
+      {
+        "name": "shop",
+        "read": true,
+        "write": false,
+        "from": "shop"
+      }
+    ]
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "already_there": []
+      }
+    }
+  }
+}

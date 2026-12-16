@@ -1,0 +1,21 @@
+{
+  "entry": "assembly",
+  "design": "kitchen.sc",
+  "params": {
+    "cabinets": "selected"
+  },
+  "grants": {
+    "folders": [
+      {
+        "name": "shop",
+        "read": true,
+        "write": false,
+        "from": "shop"
+      }
+    ]
+  },
+  "expect": {
+    "error": "any",
+    "message": "no cabinet is selected"
+  }
+}

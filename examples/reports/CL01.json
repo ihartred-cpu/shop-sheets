@@ -1,0 +1,18 @@
+{
+  "tag": "CL01",
+  "title": "Cut list by thickness",
+  "description": "Every board, alike sizes counted together, longest first, a page per thickness, with the cabinets each comes from.",
+  "table": "parts",
+  "group_by": ["thickness", "length", "width"],
+  "sort": ["-thickness", "-length", "-width"],
+  "page_by": "thickness",
+  "columns": [
+    {"field": "qty", "title": "QTY", "total": "count"},
+    {"field": "length", "title": "LENGTH"},
+    {"field": "width", "title": "WIDTH"},
+    {"field": "name", "title": "PART"},
+    {"field": "cabinet", "title": "CABINETS", "total": "cabinets"}
+  ],
+  "paper": "letter",
+  "outputs": ["pdf", "csv"]
+}

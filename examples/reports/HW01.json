@@ -1,0 +1,15 @@
+{
+  "tag": "HW01",
+  "title": "Hardware",
+  "description": "The hardware to pull for the job: each item, how many, and the cabinets it goes in.",
+  "table": "hardware",
+  "group_by": ["item"],
+  "sort": ["item"],
+  "columns": [
+    {"field": "item", "title": "ITEM"},
+    {"field": "qty", "title": "QTY", "total": "sum"},
+    {"field": "cabinet", "title": "CABINETS", "total": "cabinets"}
+  ],
+  "paper": "letter",
+  "outputs": ["pdf", "csv"]
+}

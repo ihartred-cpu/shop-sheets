@@ -1,0 +1,32 @@
+{
+  "entry": "job-info",
+  "design": "kitchen.sc",
+  "params": {
+    "job": "1421-A",
+    "area": "KITCHEN",
+    "client_name": "TEST CLIENT",
+    "contractor_name": "TEST CONTRACTOR",
+    "sheet_number": "1.0"
+  },
+  "grants": {
+    "folders": [
+      {
+        "name": "shop",
+        "read": true,
+        "write": false,
+        "from": "shop"
+      }
+    ]
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "name": "1421-A KITCHEN",
+        "parties_filled": [
+          "Client",
+          "Contractor"
+        ]
+      }
+    }
+  }
+}

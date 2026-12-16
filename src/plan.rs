@@ -466,18 +466,7 @@ pub fn annotate(l: &Layout, shop: &Shop, view: &str, sheet: &str, n: f64, bounda
 
 /// The Plan entry: reads the design and the open drawing, then draws.
 pub fn plan(params: &Value, shop: &Shop, run: &mut Run) -> Result<Value, String> {
-    let drawing = match run("drawing.inspect", json!({})) {
-        Ok(d) => d,
-        // none open: the design's last drawing
-        Err(_) => {
-            let list = run("drawing.list", json!({}))?;
-            let last = (list["drawings"].as_array().and_then(|d| d.last()))
-                .and_then(|d| d["id"].as_str())
-                .ok_or("this design has no drawing yet: run New sheet first")?
-                .to_string();
-            run("drawing.open", json!({"drawing": last}))?
-        }
-    };
+    let drawing = crate::sheet::open_drawing(run)?;
     let sheets = drawing["sheets"].as_array().cloned().unwrap_or_default();
     let sheet = (sheets.iter().find(|s| s["name"] == shop.first_sheet.as_str()))
         .or(sheets.first())

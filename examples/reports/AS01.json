@@ -1,0 +1,16 @@
+{
+  "tag": "AS01",
+  "title": "Assembly list",
+  "description": "The cabinets in plan order, wall by wall: number, name, size and contents.",
+  "table": "assemblies",
+  "sort": ["cabinet"],
+  "page_by": "wall",
+  "columns": [
+    {"field": "tag", "title": "NO."},
+    {"field": "code", "title": "CABINET"},
+    {"field": "size", "title": "SIZE"},
+    {"field": "contents", "title": "CONTENTS"}
+  ],
+  "paper": "11x17",
+  "outputs": ["pdf", "csv", "drawing"]
+}
