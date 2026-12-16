@@ -3,6 +3,7 @@
 //! `guest` touches the wasm bindings.
 
 pub mod assembly;
+pub mod elevations;
 pub mod fmt;
 pub mod plan;
 pub mod report;
@@ -38,6 +39,7 @@ pub fn execute(entry: &str, params: &Value, run: &mut Run) -> Result<Value, Stri
         "job-info" => sheet::job_info(params, &shop, run),
         "plan" => plan::plan(params, &shop, run),
         "assembly" => assembly::assembly(params, &shop, run),
+        "elevations" => elevations::elevations(params, &shop, run),
         other => Err(format!("no entry `{other}`")),
     }
 }

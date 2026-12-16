@@ -1,8 +1,8 @@
 {
   "id": "shop-sheets",
   "name": "Shop Sheets",
-  "version": "0.2.0",
-  "description": "Shop drawing sheets on your own title block: fill in a job's sheet, a numbered plan of the Woodwork cabinets with run dimensions and a cabinet schedule, and an assembly sheet per cabinet.",
+  "version": "0.3.0",
+  "description": "Shop drawing sheets on your own title block: fill in a job's sheet, a numbered plan of the Woodwork cabinets with run dimensions and a cabinet schedule, wall elevations, and an assembly sheet per cabinet.",
   "capabilities": [
     "commands@0.2"
   ],
@@ -133,6 +133,38 @@
             "schedule": {
               "type": "boolean",
               "title": "Cabinet schedule",
+              "default": true
+            }
+          }
+        }
+      },
+      {
+        "name": "elevations",
+        "effect": "edit",
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Elevations"
+          },
+          {
+            "kind": "ribbon",
+            "name": "Elevations"
+          }
+        ],
+        "input_schema": {
+          "type": "object",
+          "x-solidcraft-field-order": "declared",
+          "x-solidcraft-preview": false,
+          "properties": {
+            "scale": {
+              "type": "string",
+              "title": "Scale",
+              "default": "",
+              "description": "The largest to draw at; 1:16 is 3/4\" = 1'-0\". Empty: the shop's. A smaller one is taken if the walls don't fit."
+            },
+            "dimensions": {
+              "type": "boolean",
+              "title": "Dimensions",
               "default": true
             }
           }

@@ -59,7 +59,7 @@ fn bbox(v: &Value) -> Option<Box3> {
     Some([corner("min")?, corner("max")?])
 }
 
-fn union(boxes: impl Iterator<Item = Box3>) -> Option<Box3> {
+pub fn union(boxes: impl Iterator<Item = Box3>) -> Option<Box3> {
     boxes.reduce(|a, b| {
         [
             [0, 1, 2].map(|i| a[0][i].min(b[0][i])),
@@ -68,11 +68,11 @@ fn union(boxes: impl Iterator<Item = Box3>) -> Option<Box3> {
     })
 }
 
-fn mid(b: &Box3, i: usize) -> f64 {
+pub fn mid(b: &Box3, i: usize) -> f64 {
     (b[0][i] + b[1][i]) / 2.0
 }
 
-fn dot(a: [f64; 2], b: [f64; 2]) -> f64 {
+pub fn dot(a: [f64; 2], b: [f64; 2]) -> f64 {
     a[0] * b[0] + a[1] * b[1]
 }
 
@@ -302,7 +302,7 @@ pub fn contents(c: &Cabinet) -> String {
 }
 
 /// The number as the plan writes it: uppers in brackets.
-fn tag(l: &Layout, i: usize) -> String {
+pub fn tag(l: &Layout, i: usize) -> String {
     match l.cabinets[i].upper {
         true => format!("({})", l.numbers[i]),
         false => l.numbers[i].to_string(),
@@ -331,14 +331,15 @@ pub fn schedule(l: &Layout, shop: &Shop) -> [Vec<String>; 4] {
     cols
 }
 
-/// Where a cabinet's run ends along `u` (`s` +1 its far end, -1 its near end), at the back and
-/// the top: a corner of the body that reaches farthest, so a dimension can hold on to it.
-fn end(c: &Cabinet, u: [f64; 2], s: f64) -> Option<[f64; 3]> {
+/// Where a cabinet's run ends along `u` (`s` +1 its far end, -1 its near end), at the back, on
+/// the top (`top`) or the bottom of the body that reaches farthest: a corner a dimension can
+/// hold on to.
+pub fn end_at(c: &Cabinet, u: [f64; 2], s: f64, top: bool) -> Option<[f64; 3]> {
     let b = [-c.front[0], -c.front[1]];
     let d = [s * u[0] + b[0], s * u[1] + b[1]];
     let corner = |bx: &Box3| {
         let pick = |i: usize| if d[i] > 0.0 { bx[1][i] } else { bx[0][i] };
-        [pick(0), pick(1), bx[1][2]]
+        [pick(0), pick(1), if top { bx[1][2] } else { bx[0][2] }]
     };
     let key = |p: &[f64; 3]| (dot([p[0], p[1]], [s * u[0], s * u[1]]), dot([p[0], p[1]], b));
     c.bodies.iter().map(|(_, bx)| corner(bx)).max_by(|p, q| {
@@ -351,6 +352,13 @@ fn end(c: &Cabinet, u: [f64; 2], s: f64) -> Option<[f64; 3]> {
 /// then each cabinet's far end. A run that starts against a corner cabinet of another run
 /// starts at that corner's far side, so the dimension reads the corner's leg too.
 pub fn chain(l: &Layout, r: &RunOf) -> Vec<(u64, [f64; 3])> {
+    chain_at(l, r, true)
+}
+
+/// As `chain`, on the bodies' tops (`top`) or bottoms: a wall elevation dimensions its bases
+/// below them and its uppers above.
+pub fn chain_at(l: &Layout, r: &RunOf, top: bool) -> Vec<(u64, [f64; 3])> {
+    let end = |c: &Cabinet, u: [f64; 2], s: f64| end_at(c, u, s, top);
     let mut points = Vec::new();
     let Some(&first) = r.cabinets.first() else { return points };
     let c0 = &l.cabinets[first];

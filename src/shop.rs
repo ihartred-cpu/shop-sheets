@@ -52,6 +52,9 @@ pub struct Shop {
     pub uppercase: bool,
     /// Where an assembly sheet puts its parts (see `assembly::Regions`): null for the default.
     pub assembly: Value,
+    /// The elevations' sheet name and their scale (the largest they start from).
+    pub elevation_sheet: String,
+    pub elevation_scale: String,
 }
 
 /// The words for each kind of cabinet, as the plan and schedule write them.
@@ -174,6 +177,8 @@ impl Shop {
             codes,
             uppercase: v["uppercase"].as_bool().unwrap_or(true),
             assembly: v["assembly"].clone(),
+            elevation_sheet: text(&v["elevations"], "sheet", "2.0 ELEVATIONS"),
+            elevation_scale: text(&v["elevations"], "scale", "1:16"),
         })
     }
 

@@ -1,6 +1,6 @@
 # Shop Sheets
 
-Shop drawing sheets for [SolidCraft](https://solidcraft.io), on your own title block. Model the cabinets with the [Woodwork](https://github.com/TomasDJo/solidcraft-woodwork) plugin, start a drawing from your template, and Shop Sheets fills it in: the job information, a numbered plan with run dimensions, a cabinet schedule, and an assembly sheet for each cabinet.
+Shop drawing sheets for [SolidCraft](https://solidcraft.io), on your own title block. Model the cabinets with the [Woodwork](https://github.com/TomasDJo/solidcraft-woodwork) plugin, start a drawing from your template, and Shop Sheets fills it in: the job information, a numbered plan with run dimensions, a cabinet schedule, wall elevations, and an assembly sheet for each cabinet.
 
 ![A 24 x 36 sheet filled in by Shop Sheets](docs/sheet.png)
 
@@ -8,7 +8,7 @@ Shop drawing sheets for [SolidCraft](https://solidcraft.io), on your own title b
 
 ## What it does
 
-Shop Sheets adds three commands under **Plugins › Shop Sheets** and to the ribbon.
+Shop Sheets adds four commands under **Plugins › Shop Sheets** and to the ribbon.
 
 ### Job info
 
@@ -33,6 +33,19 @@ It draws a top view of the Woodwork cabinets on the open drawing:
 ![The plan and cabinet schedule](docs/plan-schedule.png)
 
 It works in inches with fractions to 1/16, as a US cabinet shop draws, or in mm.
+
+### Elevations
+
+A front view of each wall's cabinets, bases and uppers together, on a sheet of their own (**2.0 ELEVATIONS**) after the drawing's last sheet. Each has:
+
+- the cabinets' plan numbers on their fronts;
+- the base run's widths below it and the upper run's above, each a chain and an overall;
+- the heights on its right: the base, the gap to the uppers, and the uppers;
+- its name and scale under it ("BACK WALL ELEVATION").
+
+They are drawn at the shop's elevation scale (3/4" = 1'-0" by default), or a smaller one if the walls don't fit on the sheet. A run that starts at a corner cabinet shows the corner too, so its first width reads from the corner's far side, as on the plan. To draw them again, delete the sheet first.
+
+![Wall elevations](docs/elevations.png)
 
 ### Assembly sheets
 
@@ -97,6 +110,7 @@ Positions are in mm from the sheet's lower-left corner.
 | `parties` | none | `[{"label": "Client", "at_mm", "angle": 90}, ...]`: the name/street/city blocks. |
 | `plan` | `{"scale": "1:12", "at_mm": [300, 380], "schedule_at_mm": [560, 470]}` | The plan's scale and where it goes, and where the schedule goes. |
 | `codes` | see `examples/arch-d/shop.json` | The words for base, tall, upper, drawer stack, door/drawer and corner cabinets, and the height (in inches) from which a cabinet counts as tall. |
+| `elevations` | `{"sheet": "2.0 ELEVATIONS", "scale": "1:16"}` | The elevations' sheet name and the largest scale they're drawn at. |
 | `assembly` | laid out from the sheet's size | Where an assembly sheet puts things: `header_at_mm`, `parts_mm` and `picture_mm` (`[x0, y0, x1, y1]`), `specs_at_mm`, `cap_mm`, `header_cap_mm`. Any you leave out is laid out to keep clear of a title strip down the right edge. |
 
 ## Using it
@@ -106,7 +120,8 @@ Positions are in mm from the sheet's lower-left corner.
 3. Start a drawing from your template, and place your logo.
 4. Run **Plugins › Shop Sheets › Job info**: job number, area, client, contractor.
 5. Run **Plan + schedule**. It draws on the open drawing, or on the design's last drawing if none is open.
-6. For assembly sheets, start another drawing from your 11 x 17 template, select the cabinets you want (or choose All in the form), and run **Assembly sheets**.
+6. Run **Elevations** for the walls, on a sheet of their own.
+7. For assembly sheets, start another drawing from your 11 x 17 template, select the cabinets you want (or choose All in the form), and run **Assembly sheets**.
 
 How the plan sorts cabinets into runs:
 
@@ -114,7 +129,7 @@ How the plan sorts cabinets into runs:
 - **Corner cabinets:** a corner cabinet joins the run of the cabinet it was placed against.
 - **Corner dimensions:** the next run's dimensions start at the far side of the corner cabinet, so they include its leg.
 
-The live preview in Job info's and Plan's forms uses the example settings, because SolidCraft gives a preview no access to your shop folder. The real run uses yours. Assembly sheets has no preview: it makes sheets.
+The live preview in Job info's and Plan's forms uses the example settings, because SolidCraft gives a preview no access to your shop folder. The real run uses yours. Elevations and Assembly sheets have no preview: they make sheets.
 
 ## Building
 
