@@ -22,6 +22,7 @@ wasm-tools component new target\wasm32-unknown-unknown\release\shop_sheets.wasm 
 if ($LASTEXITCODE) { throw "wasm-tools failed" }
 Copy-Item package\plugin.json $pkg
 Copy-Item -Recurse package\tests "$pkg\tests"
+Copy-Item -Recurse icons "$pkg\icons"
 
 & $cli plugin check $pkg
 if ($LASTEXITCODE) { throw "plugin check failed" }
@@ -32,5 +33,16 @@ if (-not $NoTest) {
 
 $zip = "dist\shop-sheets-$version.zip"
 if (Test-Path $zip) { Remove-Item $zip }
-Compress-Archive -Path "$pkg\plugin.json", "$pkg\shop-sheets.wasm" -DestinationPath $zip
+# Windows PowerShell's Compress-Archive writes backslashes into entry names, which SolidCraft
+# refuses, so the zip is written entry by entry with forward slashes.
+Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+$archive = [System.IO.Compression.ZipFile]::Open((Join-Path $PSScriptRoot $zip), "Create")
+try {
+  foreach ($name in @("plugin.json", "shop-sheets.wasm")) {
+    [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, (Join-Path $PSScriptRoot (Join-Path $pkg $name)), $name)
+  }
+  foreach ($icon in Get-ChildItem "$pkg\icons" -Filter *.svg) {
+    [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $icon.FullName, "icons/$($icon.Name)")
+  }
+} finally { $archive.Dispose() }
 Write-Host "built $zip"

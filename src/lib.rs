@@ -7,6 +7,7 @@ pub mod elevations;
 pub mod fmt;
 pub mod plan;
 pub mod report;
+pub mod sections;
 pub mod sheet;
 pub mod shop;
 
@@ -40,6 +41,7 @@ pub fn execute(entry: &str, params: &Value, run: &mut Run) -> Result<Value, Stri
         "plan" => plan::plan(params, &shop, run),
         "assembly" => assembly::assembly(params, &shop, run),
         "elevations" => elevations::elevations(params, &shop, run),
+        "sections" => sections::sections(params, &shop, run),
         other => Err(format!("no entry `{other}`")),
     }
 }

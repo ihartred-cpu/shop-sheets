@@ -55,6 +55,9 @@ pub struct Shop {
     /// The elevations' sheet name and their scale (the largest they start from).
     pub elevation_sheet: String,
     pub elevation_scale: String,
+    /// The sections' sheet name and their scale (the largest they start from).
+    pub section_sheet: String,
+    pub section_scale: String,
 }
 
 /// The words for each kind of cabinet, as the plan and schedule write them.
@@ -179,6 +182,8 @@ impl Shop {
             assembly: v["assembly"].clone(),
             elevation_sheet: text(&v["elevations"], "sheet", "2.0 ELEVATIONS"),
             elevation_scale: text(&v["elevations"], "scale", "1:16"),
+            section_sheet: text(&v["sections"], "sheet", "3.0 SECTIONS"),
+            section_scale: text(&v["sections"], "scale", "1:8"),
         })
     }
 

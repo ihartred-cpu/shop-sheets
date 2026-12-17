@@ -3,10 +3,10 @@
   "id": "shop-sheets",
   "name": "Shop Sheets",
   "kind": "plugin",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "licence": "MIT",
   "min_app_version": "0.64.0",
-  "summary": "Shop drawing sheets on your own title block: a numbered plan of your Woodwork cabinets with run dimensions and a cabinet schedule, wall elevations, and an assembly sheet per cabinet.",
+  "summary": "Shop drawing sheets on your own title block: a numbered plan of your Woodwork cabinets with run dimensions and a cabinet schedule, wall elevations, cabinet sections, and an assembly sheet per cabinet.",
   "description": "README.md",
   "category": "productivity",
   "tags": [
@@ -16,7 +16,8 @@
     "title block",
     "kitchen",
     "drawings",
-    "assembly sheets"
+    "assembly sheets",
+    "sections"
   ],
   "permissions": [
     "files:read",
@@ -28,7 +29,7 @@
   ],
   "files": [
     {
-      "asset": "shop-sheets-0.3.1.zip",
+      "asset": "shop-sheets-0.4.0.zip",
       "role": "package"
     },
     {
@@ -41,6 +42,10 @@
     },
     {
       "path": "docs/elevations.png",
+      "role": "image"
+    },
+    {
+      "path": "docs/sections.png",
       "role": "image"
     }
   ]

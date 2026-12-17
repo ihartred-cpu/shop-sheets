@@ -1,6 +1,6 @@
 # Shop Sheets
 
-Shop drawing sheets for [SolidCraft](https://solidcraft.io), on your own title block. Model the cabinets with the [Woodwork](https://github.com/TomasDJo/solidcraft-woodwork) plugin, start a drawing from your template, and Shop Sheets fills it in: the job information, a numbered plan with run dimensions, a cabinet schedule, wall elevations, and an assembly sheet for each cabinet.
+Shop drawing sheets for [SolidCraft](https://solidcraft.io), on your own title block. Model the cabinets with the [Woodwork](https://github.com/TomasDJo/solidcraft-woodwork) plugin, start a drawing from your template, and Shop Sheets fills it in: the job information, a numbered plan with run dimensions, a cabinet schedule, wall elevations, cabinet sections, and an assembly sheet for each cabinet.
 
 ![A 24 x 36 sheet filled in by Shop Sheets](docs/sheet.png)
 
@@ -8,7 +8,7 @@ Shop drawing sheets for [SolidCraft](https://solidcraft.io), on your own title b
 
 ## What it does
 
-Shop Sheets adds four commands under **Plugins › Shop Sheets** and to the ribbon.
+Shop Sheets adds five commands under **Plugins › Shop Sheets**, each with its own icon. On the ribbon they share one **Shop sheets** dropdown in the Plugins group. A command you pin keeps its own button.
 
 ### Job info
 
@@ -46,6 +46,25 @@ A front view of each wall's cabinets, bases and uppers together, on a sheet of t
 They are drawn at the shop's elevation scale (3/4" = 1'-0" by default), or a smaller one if the walls don't fit on the sheet. A run that starts at a corner cabinet shows the corner too, so its first width reads from the corner's far side, as on the plan. An opening between cabinets (a range, a dishwasher) is a width of its own, on the elevations and the plan. To draw them again, delete the sheet first.
 
 ![Wall elevations](docs/elevations.png)
+
+### Sections
+
+Cabinet sections, cut through the walls, on a sheet of their own (**3.0 SECTIONS**) after the drawing's last sheet:
+
+- **Key elevations** along the top: each wall's front view with a lettered section line (A, B, C...) through each cabinet that is cut.
+- **The sections** in rows below, each lettered to match (A-A), the boards it cuts hatched, with the cabinets' plan numbers and the scale under it ("CAB 4, (7)").
+
+Each cut stands a little in from the cabinet's left end, so it passes through a door rather than the gap between a pair, and looks to the right: the section shows the cabinet's side profile (plinth, bottom, shelves, drawer boxes, back). A cut through a base also cuts the upper hung above it, so the section shows the whole wall height. The rest of the wall is left out of each section.
+
+Choose which cabinets to cut:
+
+- **Each kind** (the default): one section of each different cabinet. Two cabinets of the same name, size and contents share one.
+- **Selected**: the cabinets selected in the model (Ctrl for several).
+- **All**: every cabinet.
+
+Corner cabinets get no section. The sections are drawn at the shop's section scale (1-1/2" = 1'-0" by default), or a smaller one if they don't fit; the key elevations at the elevation scale or smaller. To draw them again, delete the sheet first.
+
+![Cabinet sections](docs/sections.png)
 
 ### Assembly sheets
 
@@ -111,6 +130,7 @@ Positions are in mm from the sheet's lower-left corner.
 | `plan` | `{"scale": "1:12", "at_mm": [300, 380], "schedule_at_mm": [560, 470]}` | The plan's scale and where it goes, and where the schedule goes. |
 | `codes` | see `examples/arch-d/shop.json` | The words for base, tall, upper, drawer stack, door/drawer and corner cabinets, and the height (in inches) from which a cabinet counts as tall. |
 | `elevations` | `{"sheet": "2.0 ELEVATIONS", "scale": "1:16"}` | The elevations' sheet name and the largest scale they're drawn at. |
+| `sections` | `{"sheet": "3.0 SECTIONS", "scale": "1:8"}` | The sections' sheet name and the largest scale they're drawn at. |
 | `assembly` | laid out from the sheet's size | Where an assembly sheet puts things: `header_at_mm`, `parts_mm` and `picture_mm` (`[x0, y0, x1, y1]`), `specs_at_mm`, `cap_mm`, `header_cap_mm`. Any you leave out is laid out to keep clear of a title strip down the right edge. |
 
 ## Using it
@@ -121,7 +141,8 @@ Positions are in mm from the sheet's lower-left corner.
 4. Run **Plugins › Shop Sheets › Job info**: job number, area, client, contractor.
 5. Run **Plan + schedule**. It draws on the open drawing, or on the design's last drawing if none is open.
 6. Run **Elevations** for the walls, on a sheet of their own.
-7. For assembly sheets, start another drawing from your 11 x 17 template, select the cabinets you want (or choose All in the form), and run **Assembly sheets**.
+7. Run **Sections** for cabinet sections, on a sheet of their own.
+8. For assembly sheets, start another drawing from your 11 x 17 template, select the cabinets you want (or choose All in the form), and run **Assembly sheets**.
 
 How the plan sorts cabinets into runs:
 
@@ -129,7 +150,7 @@ How the plan sorts cabinets into runs:
 - **Corner cabinets:** a corner cabinet joins the run of the cabinet it was placed against.
 - **Corner dimensions:** the next run's dimensions start at the far side of the corner cabinet, so they include its leg.
 
-The live preview in Job info's and Plan's forms uses the example settings, because SolidCraft gives a preview no access to your shop folder. The real run uses yours. Elevations and Assembly sheets have no preview: they make sheets.
+The live preview in Job info's and Plan's forms uses the example settings, because SolidCraft gives a preview no access to your shop folder. The real run uses yours. Elevations, Sections and Assembly sheets have no preview: they make sheets.
 
 ## Building
 
@@ -149,9 +170,11 @@ The script does these steps:
 2. Builds the component and assembles `dist\shop-sheets\`.
 3. Runs `solidcraft-cli plugin check`.
 4. Runs `solidcraft-cli plugin test` on the cases in `package/tests`.
-5. Writes `dist\shop-sheets-<version>.zip`.
+5. Writes `dist\shop-sheets-<version>.zip` with the manifest, the component and `icons/`. It writes the zip entry by entry, because Windows PowerShell's `Compress-Archive` puts backslashes in the paths and SolidCraft refuses the zip.
 
 To install it, open **Preferences › Plugins › Install plugin…** and pick the zip.
+
+The icons in `icons/` are 64 x 64 SVGs named by `x-solidcraft-icon` in `package/plugin.json`. SolidCraft takes only absolute `M L C Q A Z` paths and its own icon colours, and leaves out an icon that breaks a rule without a message. The dropdown is `runtime.ribbon_groups` in the same file.
 
 The pictures in `docs/` come from `package/tests/kitchen.sc` with the example title block.
 

@@ -1,8 +1,8 @@
 {
   "id": "shop-sheets",
   "name": "Shop Sheets",
-  "version": "0.3.1",
-  "description": "Shop drawing sheets on your own title block: fill in a job's sheet, a numbered plan of the Woodwork cabinets with run dimensions and a cabinet schedule, wall elevations, and an assembly sheet per cabinet.",
+  "version": "0.4.0",
+  "description": "Shop drawing sheets on your own title block: fill in a job's sheet, a numbered plan of the Woodwork cabinets with run dimensions and a cabinet schedule, wall elevations, cabinet sections cut through them, and an assembly sheet per cabinet.",
   "capabilities": [
     "commands@0.2"
   ],
@@ -10,6 +10,19 @@
     "github": "ihartred-cpu/shop-sheets"
   },
   "runtime": {
+    "ribbon_groups": [
+      {
+        "label": "Shop sheets",
+        "icon": "icons/job-info.svg",
+        "entries": [
+          "job-info",
+          "plan",
+          "elevations",
+          "assembly",
+          "sections"
+        ]
+      }
+    ],
     "module": "shop-sheets.wasm",
     "commands": [
       "plugin.preview",
@@ -30,7 +43,10 @@
       "selection.get",
       "drawing.sheet.add",
       "drawing.sheet.set",
-      "model.edges"
+      "model.edges",
+      "drawing.view.section",
+      "drawing.view.edit",
+      "drawing.view.inspect"
     ],
     "entries": [
       {
@@ -47,6 +63,7 @@
           }
         ],
         "input_schema": {
+          "x-solidcraft-icon": "icons/job-info.svg",
           "type": "object",
           "x-solidcraft-field-order": "declared",
           "required": [
@@ -116,6 +133,7 @@
           }
         ],
         "input_schema": {
+          "x-solidcraft-icon": "icons/plan.svg",
           "type": "object",
           "x-solidcraft-field-order": "declared",
           "properties": {
@@ -152,6 +170,7 @@
           }
         ],
         "input_schema": {
+          "x-solidcraft-icon": "icons/elevations.svg",
           "type": "object",
           "x-solidcraft-field-order": "declared",
           "x-solidcraft-preview": false,
@@ -184,6 +203,7 @@
           }
         ],
         "input_schema": {
+          "x-solidcraft-icon": "icons/assembly.svg",
           "type": "object",
           "x-solidcraft-field-order": "declared",
           "x-solidcraft-preview": false,
@@ -197,6 +217,45 @@
               ],
               "default": "selected",
               "description": "Selected: the cabinets selected in the model (Ctrl for several). All: every Woodwork cabinet."
+            }
+          }
+        }
+      },
+      {
+        "name": "sections",
+        "effect": "edit",
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Sections"
+          },
+          {
+            "kind": "ribbon",
+            "name": "Sections"
+          }
+        ],
+        "input_schema": {
+          "x-solidcraft-icon": "icons/sections.svg",
+          "type": "object",
+          "x-solidcraft-field-order": "declared",
+          "x-solidcraft-preview": false,
+          "properties": {
+            "cabinets": {
+              "type": "string",
+              "title": "Cabinets",
+              "enum": [
+                "each kind",
+                "selected",
+                "all"
+              ],
+              "default": "each kind",
+              "description": "Each kind: one section of each different cabinet. Selected: through the cabinets selected in the model (Ctrl for several). All: through every cabinet."
+            },
+            "scale": {
+              "type": "string",
+              "title": "Scale",
+              "default": "",
+              "description": "The largest to draw the sections at; 1:8 is 1-1/2\" = 1'-0\". Empty: the shop's. A smaller one is taken if they don't fit."
             }
           }
         }

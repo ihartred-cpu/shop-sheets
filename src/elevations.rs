@@ -63,7 +63,7 @@ pub fn view_for(front: [f64; 2]) -> &'static str {
 }
 
 /// The way to the right on paper in that view, on the plan.
-fn right_of(front: [f64; 2]) -> [f64; 2] {
+pub fn right_of(front: [f64; 2]) -> [f64; 2] {
     [-front[1], front[0]]
 }
 
@@ -174,7 +174,7 @@ pub fn numbers(l: &Layout, w: &Wall, view: &str, n: f64, cap: f64) -> Vec<Value>
     out
 }
 
-fn round(v: f64) -> f64 {
+pub fn round(v: f64) -> f64 {
     (v * 100.0).round() / 100.0
 }
 
@@ -183,9 +183,15 @@ fn round(v: f64) -> f64 {
 /// and labels. Gives the scale and each view's centre.
 pub fn lay_out(sizes: &[[f64; 2]], size: [f64; 2], start: f64) -> (f64, Vec<[f64; 2]>) {
     let [w, h] = size;
-    let (x0, x1, y1, y0) = (25.0, w - (0.08 * w + 15.0), h - 20.0, 25.0);
     // room round a view: dimensions above and below, the heights on the right, labels under
-    let (side, top, foot) = (30.0, 32.0, 52.0);
+    lay_out_in(sizes, [25.0, 25.0, w - (0.08 * w + 15.0), h - 20.0], start, [30.0, 32.0, 52.0])
+}
+
+/// As `lay_out`, in the region `[x0, y0, x1, y1]` (paper mm), with `room` [each side, above,
+/// below] round each view.
+pub fn lay_out_in(sizes: &[[f64; 2]], region: [f64; 4], start: f64, room: [f64; 3]) -> (f64, Vec<[f64; 2]>) {
+    let [x0, y0, x1, y1] = region;
+    let [side, top, foot] = room;
     for n in LADDER.iter().copied().filter(|n| *n >= start) {
         let mut at = Vec::new();
         let (mut x, mut y, mut row) = (x0, y1, 0.0f64);
