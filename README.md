@@ -77,6 +77,10 @@ One letter-size (8.5 x 11, portrait) sheet for each different assembly, for the 
 - **Hardware:** counted from Woodwork's hardware bodies. If the model has none, the sheet says so.
 - **Text** is never smaller than 3/32 in. A full sheet gets smaller views, not smaller text.
 
+![A cabinet's assembly sheet](docs/assembly-sheet.png)
+
+![A toe kick's assembly sheet](docs/toe-kick-sheet.png)
+
 Not done yet, from the rules: exploded views with balloons, a side section on the sheet (use **Sections**), label and CNC sheet numbers (those live in Layflat Nest), sizes along the grain (no grain in the model yet), and tick marks on dimensions (needs a newer SolidCraft).
 
 The first sheet is used if nothing is on it yet; the others are added after the last sheet. Each is set to letter portrait with no title block. Set `assembly.paper` to `"drawing"` to keep the drawing's own paper and title block instead. Running it again adds only the assemblies that have no sheet yet.

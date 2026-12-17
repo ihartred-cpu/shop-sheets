@@ -155,15 +155,15 @@ pub fn read(run: &mut Run) -> Result<Layout, String> {
     let ids: Vec<(u64, String)> = (components.iter())
         .filter_map(|c| Some((c["id"].as_u64()?, c["name"].as_str()?.to_string())))
         .collect();
+    // (hardware is placed under the cabinet too, though its component lives in Woodwork hardware)
     for c in &components {
-        let (Some(name), Some(parent)) = (c["name"].as_str(), c["parent"].as_u64()) else { continue };
-        let Some((_, pname)) = ids.iter().find(|(i, _)| *i == parent) else { continue };
-        let Some(cab) = cabinets.iter_mut().find(|k| k.name == *pname) else { continue };
+        let Some(name) = c["name"].as_str() else { continue };
         for o in c["occurrences"].as_array().into_iter().flatten() {
-            if o["parent"].as_u64() == Some(parent) {
-                if let Some(id) = o["id"].as_u64() {
-                    cab.children.push((name.to_string(), id));
-                }
+            let Some(parent) = o["parent"].as_u64() else { continue };
+            let Some((_, pname)) = ids.iter().find(|(i, _)| *i == parent) else { continue };
+            let Some(cab) = cabinets.iter_mut().find(|k| k.name == *pname) else { continue };
+            if let Some(id) = o["id"].as_u64() {
+                cab.children.push((name.to_string(), id));
             }
         }
     }

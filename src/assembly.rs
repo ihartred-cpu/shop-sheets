@@ -40,7 +40,7 @@ pub const MIN_CAP: f64 = 2.38;
 /// A note's line pitch, in text heights (measured on SolidCraft 0.64's sheets).
 const LINE: f64 = 1.667;
 /// The width of a capital, in text heights, for laying out columns.
-const CHAR: f64 = 0.8;
+const CHAR: f64 = 0.95;
 
 /// How a sheet is laid out: its size, margin and text heights, mm.
 #[derive(Debug, Clone, PartialEq)]
@@ -597,6 +597,22 @@ pub fn kick_hidden(l: &Layout, k: &Kick) -> (Value, Value) {
     (json!(hide), json!(bodies))
 }
 
+/// The bodies a toe kick's view still draws (`drawing.view.inspect`'s `bodies`) that are not
+/// the kick's, as `hide_bodies` entries.
+pub fn still_drawn(l: &Layout, k: &Kick, inspect: &Value) -> Vec<Value> {
+    let kick = |body: &str| {
+        k.cabinets.iter().any(|&i| {
+            let c = &l.cabinets[i];
+            body.strip_prefix(&*c.name).is_some_and(|r| r.starts_with(' ')) && is_kick(own(c, body))
+        })
+    };
+    (inspect["bodies"].as_array().into_iter().flatten())
+        .filter(|b| b["drawn"] != false)
+        .filter(|b| b["body"].as_str().is_some_and(|n| !kick(n)))
+        .map(|b| json!({"path": b["path"], "body": b["body"]}))
+        .collect()
+}
+
 /// Makes the next sheet: the first one when nothing is on it yet, else a new one after the last;
 /// letter portrait with no title block unless the shop keeps the drawing's paper.
 fn new_sheet(run: &mut Run, first_free: &mut Option<String>, name: &str, letter: bool) -> Result<String, String> {
@@ -797,8 +813,24 @@ pub fn assembly(params: &Value, shop: &Shop, run: &mut Run) -> Result<Value, Str
         for (view, at) in [(iso_for(&l.cabinets[k.cabinets[0]]), axo_at), ("top", top_at)] {
             let args = json!({"sheet": sheet, "view": view, "scale": format!("1:{n}"), "position_mm": round2(at),
                 "source": {"occurrences": source}, "hide": hide, "hide_bodies": hide_bodies});
-            if let Err(e) = run("drawing.view.base", args) {
-                problems.push(format!("{name}: {view} view: {e}"));
+            match run("drawing.view.base", args) {
+                Ok(v) => {
+                    // what the paths above miss (hardware placed through Woodwork's hardware
+                    // component): every body the view still draws that is not the kick, as the
+                    // view itself names it
+                    let Some(vid) = v["view"].as_str() else { continue };
+                    let more = run("drawing.view.inspect", json!({"view": vid}))
+                        .map(|i| still_drawn(&l, k, &i))
+                        .unwrap_or_default();
+                    if !more.is_empty() {
+                        let mut all = hide_bodies.as_array().cloned().unwrap_or_default();
+                        all.extend(more);
+                        if let Err(e) = run("drawing.view.edit", json!({"view": vid, "set": {"hide_bodies": all}})) {
+                            problems.push(format!("{name}: {view} view: {e}"));
+                        }
+                    }
+                }
+                Err(e) => problems.push(format!("{name}: {view} view: {e}")),
             }
         }
         for note in notes {
@@ -1002,6 +1034,15 @@ mod tests {
         // its views hide everything of its cabinets but the kick
         let (hide, bodies) = kick_hidden(&l, &k[0]);
         assert!(hide.as_array().unwrap().iter().any(|p| p.as_array().unwrap().len() == 2), "{hide}");
+        // whatever the view still draws besides the kick is hidden after it is placed
+        let inspect = json!({"bodies": [
+            {"path": [14], "body": "Base Plinth", "drawn": true},
+            {"path": [68, 117], "body": "HW slide cabinet 22 in", "drawn": true},
+            {"path": [14], "body": "Base Side L", "drawn": false}]});
+        assert_eq!(still_drawn(&l, &k[0], &inspect), [json!({"path": [68, 117], "body": "HW slide cabinet 22 in"})]);
+        // the drawer slides placed under the drawer stack are hidden too
+        let stack = &l.cabinets[find(&l, "Base 2")];
+        assert!(stack.children.iter().any(|(n, _)| n.starts_with("HW ")), "{:?}", stack.children);
         let names: Vec<&str> = bodies.as_array().unwrap().iter().map(|b| b["body"].as_str().unwrap()).collect();
         assert!(!names.iter().any(|n| n.contains("Plinth") || n.contains("Door")), "{names:?}");
         assert!(names.iter().any(|n| n.ends_with("Side L")));

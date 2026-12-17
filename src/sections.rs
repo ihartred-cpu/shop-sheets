@@ -190,8 +190,12 @@ pub fn sections(params: &Value, shop: &Shop, run: &mut Run) -> Result<Value, Str
     if sheets.iter().any(|s| s["name"] == name.as_str()) {
         return Err(format!("the drawing already has a sheet `{name}`: delete it to draw the sections again"));
     }
-    let last = sheets.last().ok_or("the open drawing has no sheet")?;
-    let size = [last["size_mm"][0].as_f64().unwrap_or(914.4), last["size_mm"][1].as_f64().unwrap_or(609.6)];
+    // the sections take the paper of the drawing's first sheet (its plan), not of the last one,
+    // which may be a letter-size assembly sheet
+    let first = sheets.first().ok_or("the open drawing has no sheet")?;
+    let last = sheets.last().unwrap_or(first);
+    let size = [first["size_mm"][0].as_f64().unwrap_or(914.4), first["size_mm"][1].as_f64().unwrap_or(609.6)];
+    let same_paper = last["size_mm"] == first["size_mm"];
     let start = match params["scale"].as_str() {
         Some(s) if !s.trim().is_empty() => fmt::scale_n(s.trim())?,
         _ => fmt::scale_n(&shop.section_scale)?,
@@ -204,7 +208,10 @@ pub fn sections(params: &Value, shop: &Shop, run: &mut Run) -> Result<Value, Str
     let key_h = (0.28 * h).max(90.0);
     let region = [x0, 25.0, x1, top - key_h - 8.0];
     let sizes: Vec<[f64; 2]> = cs.iter().map(|c| c.size).collect();
-    let pages = pages(&sizes, region, start, smallest, [14.0, 16.0, 24.0]);
+    let pages = pages(&sizes, region, start, smallest, [14.0, 16.0, 24.0]).ok_or_else(|| {
+        format!("a section does not fit this drawing's sheet at {}: use a larger sheet, or set sections.smallest in shop.json",
+            fmt::arch_scale(smallest, &shop.units))
+    })?;
     let names: Vec<String> = (0..pages.len())
         .map(|p| if p == 0 { name.clone() } else { format!("{name} {}", p + 1) })
         .collect();
@@ -223,7 +230,12 @@ pub fn sections(params: &Value, shop: &Shop, run: &mut Run) -> Result<Value, Str
             .map(|&k| elevations::extent(&l, &ws[k]).map_or([1000.0, 1000.0], |e| [e[1][0] - e[0][0], e[1][1] - e[0][1]]))
             .collect();
         let (kn, key_at) = elevations::lay_out_in(&key_sizes, [x0, top - key_h, x1, top], key_start, [10.0, 12.0, 16.0]);
-        let sheet = run("drawing.sheet.add", json!({"name": names[p]}))?["sheet"]
+        let mut add = json!({"name": names[p]});
+        if !same_paper {
+            add["size"] = json!({"custom": {"sides_mm": size}});
+            add["orientation"] = json!(if size[0] >= size[1] { "landscape" } else { "portrait" });
+        }
+        let sheet = run("drawing.sheet.add", add)?["sheet"]
             .as_str()
             .ok_or("drawing.sheet.add gave no sheet id")?
             .to_string();
@@ -277,8 +289,8 @@ pub fn sections(params: &Value, shop: &Shop, run: &mut Run) -> Result<Value, Str
 
 /// The sections split into pages, in order: each page's scale (the largest from `start` that
 /// fits, never smaller than 1:`smallest`), the centres of its sections, and which of `sizes`
-/// it holds (from, count). A section too big for a page at 1:`smallest` gets a page of its own.
-pub fn pages(sizes: &[[f64; 2]], region: [f64; 4], start: f64, smallest: f64, room: [f64; 3]) -> Vec<(f64, Vec<[f64; 2]>, usize, usize)> {
+/// it holds (from, count). None when a section is too big for a page at 1:`smallest`.
+pub fn pages(sizes: &[[f64; 2]], region: [f64; 4], start: f64, smallest: f64, room: [f64; 3]) -> Option<Vec<(f64, Vec<[f64; 2]>, usize, usize)>> {
     let fit = |part: &[[f64; 2]]| {
         let (n, at) = elevations::lay_out_in(part, region, start, room);
         (n <= smallest && at.len() == part.len()).then_some((n, at))
@@ -290,14 +302,11 @@ pub fn pages(sizes: &[[f64; 2]], region: [f64; 4], start: f64, smallest: f64, ro
         while from + count < sizes.len() && fit(&sizes[from..from + count + 1]).is_some() {
             count += 1;
         }
-        let (n, at) = fit(&sizes[from..from + count]).unwrap_or_else(|| {
-            let [x0, y0, x1, y1] = region;
-            (smallest, vec![[(x0 + x1) / 2.0, (y0 + y1) / 2.0]])
-        });
+        let (n, at) = fit(&sizes[from..from + count])?;
         out.push((n, at, from, count));
         from += count;
     }
-    out
+    Some(out)
 }
 
 #[cfg(test)]
@@ -380,14 +389,16 @@ mod tests {
         // eight 24 x 34-1/2 in sections in a small region: 1:8 holds a few, the rest go on more pages
         let sizes = vec![[600.0, 876.3]; 8];
         let region = [25.0, 25.0, 400.0, 200.0];
-        let p = pages(&sizes, region, 8.0, 8.0, [14.0, 16.0, 24.0]);
+        let p = pages(&sizes, region, 8.0, 8.0, [14.0, 16.0, 24.0]).unwrap();
         assert!(p.len() > 1, "{p:?}");
         assert!(p.iter().all(|(n, at, _, count)| *n == 8.0 && at.len() == *count));
         assert_eq!(p.iter().map(|x| x.3).sum::<usize>(), 8);
         // with room for them all, one page
-        assert_eq!(pages(&sizes, [25.0, 25.0, 900.0, 400.0], 8.0, 8.0, [14.0, 16.0, 24.0]).len(), 1);
+        assert_eq!(pages(&sizes, [25.0, 25.0, 900.0, 400.0], 8.0, 8.0, [14.0, 16.0, 24.0]).unwrap().len(), 1);
+        // a 7 ft tall at 1:8 is too tall for a letter page: refused, not drawn off the paper
+        assert!(pages(&[[600.0, 2133.6]], [25.0, 25.0, 190.0, 180.0], 8.0, 8.0, [14.0, 16.0, 24.0]).is_none());
         // a shop that allows smaller gets one page at a smaller scale
-        let one = pages(&sizes, region, 8.0, 96.0, [14.0, 16.0, 24.0]);
+        let one = pages(&sizes, region, 8.0, 96.0, [14.0, 16.0, 24.0]).unwrap();
         assert_eq!(one.len(), 1);
         assert!(one[0].0 > 8.0);
     }
