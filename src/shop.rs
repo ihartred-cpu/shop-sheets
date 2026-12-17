@@ -58,6 +58,8 @@ pub struct Shop {
     /// The sections' sheet name and their scale (the largest they start from).
     pub section_sheet: String,
     pub section_scale: String,
+    /// The smallest a section may be drawn (S-003: 1-1/2" = 1'-0"); past it, more sheets.
+    pub section_smallest: String,
 }
 
 /// The words for each kind of cabinet, as the plan and schedule write them.
@@ -184,6 +186,7 @@ impl Shop {
             elevation_scale: text(&v["elevations"], "scale", "1:16"),
             section_sheet: text(&v["sections"], "sheet", "3.0 SECTIONS"),
             section_scale: text(&v["sections"], "scale", "1:8"),
+            section_smallest: text(&v["sections"], "smallest", "1:8"),
         })
     }
 

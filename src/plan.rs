@@ -33,6 +33,10 @@ pub struct Cabinet {
     pub u: [f64; 2],
     pub front: [f64; 2],
     pub upper: bool,
+    /// Each body's material, by body name, as `inspect.measure` gives it (empty when none).
+    pub materials: std::collections::BTreeMap<String, String>,
+    /// Its doors' and drawers' components: name and occurrence id, under the cabinet's.
+    pub children: Vec<(String, u64)>,
 }
 
 /// One run of cabinets against one wall, in order along it, and its number in the plan.
@@ -49,6 +53,8 @@ pub struct Layout {
     /// Cabinet index → its number on the plan.
     pub numbers: Vec<usize>,
     pub hardware: Option<u64>,
+    /// The hardware bodies the measure listed, `HW hinge (Upper:1/Upper Door R:1/HW hinge:20)`.
+    pub hardware_bodies: Vec<String>,
 }
 
 fn param<'a>(c: &'a Cabinet, key: &str) -> &'a Value {
@@ -138,23 +144,49 @@ pub fn read(run: &mut Run) -> Result<Layout, String> {
             u: [1.0, 0.0],
             front: [0.0, -1.0],
             upper: false,
+            materials: Default::default(),
+            children: Vec::new(),
         });
     }
     if cabinets.is_empty() {
         return Err("no Woodwork cabinets in this design: make them with Woodwork's Cabinet first".into());
     }
+    // a cabinet's doors and drawers: components placed under its component
+    let ids: Vec<(u64, String)> = (components.iter())
+        .filter_map(|c| Some((c["id"].as_u64()?, c["name"].as_str()?.to_string())))
+        .collect();
+    for c in &components {
+        let (Some(name), Some(parent)) = (c["name"].as_str(), c["parent"].as_u64()) else { continue };
+        let Some((_, pname)) = ids.iter().find(|(i, _)| *i == parent) else { continue };
+        let Some(cab) = cabinets.iter_mut().find(|k| k.name == *pname) else { continue };
+        for o in c["occurrences"].as_array().into_iter().flatten() {
+            if o["parent"].as_u64() == Some(parent) {
+                if let Some(id) = o["id"].as_u64() {
+                    cab.children.push((name.to_string(), id));
+                }
+            }
+        }
+    }
+    let mut hardware_bodies = Vec::new();
     // each body to the cabinet whose name is the longest one it starts with ("Base 2 Side L"
     // is Base 2's, not Base's)
     for b in measure["bodies"].as_array().into_iter().flatten() {
         let (Some(name), Some(bx)) = (b["name"].as_str(), bbox(&b["bbox"])) else { continue };
+        if name.starts_with("HW ") {
+            hardware_bodies.push(name.to_string());
+            continue;
+        }
         let owner = (cabinets.iter_mut())
             .filter(|c| name.strip_prefix(&*c.name).is_some_and(|r| r.starts_with(' ')))
             .max_by_key(|c| c.name.len());
         if let Some(c) = owner {
             c.bodies.push((name.into(), bx));
+            c.materials.insert(name.into(), b["material"].as_str().unwrap_or_default().trim().to_string());
         }
     }
-    Ok(layout(cabinets, hardware))
+    let mut l = layout(cabinets, hardware);
+    l.hardware_bodies = hardware_bodies;
+    Ok(l)
 }
 
 /// Faces, runs and numbers, from the cabinets as read.
@@ -242,7 +274,7 @@ pub fn layout(mut cabinets: Vec<Cabinet>, hardware: Option<u64>) -> Layout {
             next += 1;
         }
     }
-    Layout { cabinets, runs: out, numbers, hardware }
+    Layout { cabinets, runs: out, numbers, hardware, hardware_bodies: Vec::new() }
 }
 
 fn count(v: &Value) -> i64 {

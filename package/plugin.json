@@ -1,8 +1,8 @@
 {
   "id": "shop-sheets",
   "name": "Shop Sheets",
-  "version": "0.4.0",
-  "description": "Shop drawing sheets on your own title block: fill in a job's sheet, a numbered plan of the Woodwork cabinets with run dimensions and a cabinet schedule, wall elevations, cabinet sections cut through them, and an assembly sheet per cabinet.",
+  "version": "0.5.0",
+  "description": "Shop drawing sheets on your own title block: job info, a numbered plan with run dimensions and a cabinet schedule, wall elevations, cabinet sections, and letter-size assembly sheets with toe kicks.",
   "capabilities": [
     "commands@0.2"
   ],

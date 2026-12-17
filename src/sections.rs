@@ -196,59 +196,108 @@ pub fn sections(params: &Value, shop: &Shop, run: &mut Run) -> Result<Value, Str
         Some(s) if !s.trim().is_empty() => fmt::scale_n(s.trim())?,
         _ => fmt::scale_n(&shop.section_scale)?,
     };
+    // a section is never drawn smaller than `sections.smallest` (1-1/2" = 1'-0"); more sheets instead
+    let smallest = fmt::scale_n(&shop.section_smallest)?.max(start);
     // the key elevations along the top, the sections in rows below them
     let [w, h] = size;
     let (x0, x1, top) = (25.0, w - (0.08 * w + 15.0), h - 20.0);
     let key_h = (0.28 * h).max(90.0);
-    let keyed: Vec<usize> = (0..ws.len()).filter(|k| cs.iter().any(|c| c.wall == *k)).collect();
-    let key_sizes: Vec<[f64; 2]> = (keyed.iter())
-        .map(|&k| elevations::extent(&l, &ws[k]).map_or([1000.0, 1000.0], |e| [e[1][0] - e[0][0], e[1][1] - e[0][1]]))
-        .collect();
-    let key_start = fmt::scale_n(&shop.elevation_scale).unwrap_or(16.0);
-    let (kn, key_at) = elevations::lay_out_in(&key_sizes, [x0, top - key_h, x1, top], key_start, [10.0, 12.0, 16.0]);
+    let region = [x0, 25.0, x1, top - key_h - 8.0];
     let sizes: Vec<[f64; 2]> = cs.iter().map(|c| c.size).collect();
-    let (n, at) = elevations::lay_out_in(&sizes, [x0, 25.0, x1, top - key_h - 8.0], start, [14.0, 16.0, 24.0]);
-    let sheet = run("drawing.sheet.add", json!({"name": name}))?["sheet"]
-        .as_str()
-        .ok_or("drawing.sheet.add gave no sheet id")?
-        .to_string();
-    let mut drawn = Vec::new();
-    let mut next = 0;
-    for (j, &k) in keyed.iter().enumerate() {
-        let wall = &ws[k];
-        let centre = key_at[j];
-        let mut args = json!({"sheet": sheet, "view": view_for(wall.front), "scale": format!("1:{kn}"),
-            "position_mm": [round(centre[0]), round(centre[1])],
-            "source": {"occurrences": wall.occurrences.iter().map(|o| json!([o])).collect::<Vec<_>>()}});
-        if let Some(hw) = l.hardware {
-            args["hide"] = json!([[hw]]);
-        }
-        let view = run("drawing.view.base", args)?;
-        let vid = view["view"].as_str().ok_or("drawing.view.base gave no view id")?.to_string();
-        let frame = Frame::read(&run("drawing.view.inspect", json!({"view": vid}))?)
-            .ok_or("drawing.view.inspect gave no view direction")?;
-        let s = key_sizes[j];
-        let under = [round(centre[0] - s[0] / kn / 2.0), round(centre[1] - s[1] / kn / 2.0 - 10.0)];
-        run("drawing.note.add", json!({"anchor": {"sheet": sheet}, "at": under, "align": "left", "cap_mm": 3.5,
-            "content": format!("{} - KEY", wall.name)}))?;
-        for cut in cs.iter().filter(|c| c.wall == k) {
-            let sec = run("drawing.view.section", json!({"parent": vid, "line": line(cut, wall.front, &frame)}))?;
-            let sid = sec["view"].as_str().ok_or("drawing.view.section gave no view id")?.to_string();
-            let letter = sec["letter"].as_str().unwrap_or_default().to_string();
-            let c = at[next];
-            run("drawing.view.edit", json!({"view": sid, "set": {"scale": format!("1:{n}"),
-                "place": {"at": [round(c[0]), round(c[1])]}, "label": {"show_scale": false},
-                "hide": hidden(&l, wall, cut)}}))?;
-            let foot = [round(c[0] - cut.size[0] / n / 2.0), round(c[1] - cut.size[1] / n / 2.0 - 9.0)];
-            run("drawing.note.add", json!({"anchor": {"sheet": sheet}, "at": foot, "align": "left", "cap_mm": 3.5,
-                "content": caption(&l, cut)}))?;
-            run("drawing.note.add", json!({"anchor": {"sheet": sheet}, "at": [foot[0], round(foot[1] - 6.0)],
-                "align": "left", "cap_mm": 2.5, "content": format!("SCALE: {}", fmt::arch_scale(n, &shop.units))}))?;
-            drawn.push(json!({"section": letter, "wall": wall.name, "cabinets": caption(&l, cut), "view": sid}));
-            next += 1;
-        }
+    let pages = pages(&sizes, region, start, smallest, [14.0, 16.0, 24.0]);
+    let names: Vec<String> = (0..pages.len())
+        .map(|p| if p == 0 { name.clone() } else { format!("{name} {}", p + 1) })
+        .collect();
+    if let Some(n) = names.iter().find(|n| sheets.iter().any(|s| s["name"] == n.as_str())) {
+        return Err(format!("the drawing already has a sheet `{n}`: delete it to draw the sections again"));
     }
-    Ok(json!({"sheet": sheet, "name": name, "scale": format!("1:{n}"), "key_scale": format!("1:{kn}"), "sections": drawn}))
+    let key_start = fmt::scale_n(&shop.elevation_scale).unwrap_or(16.0);
+    let mut drawn = Vec::new();
+    let mut made = Vec::new();
+    let mut scales = Vec::new();
+    let mut key_scales = Vec::new();
+    for (p, (n, at, from, count)) in pages.into_iter().enumerate() {
+        let here = &cs[from..from + count];
+        let keyed: Vec<usize> = (0..ws.len()).filter(|k| here.iter().any(|c| c.wall == *k)).collect();
+        let key_sizes: Vec<[f64; 2]> = (keyed.iter())
+            .map(|&k| elevations::extent(&l, &ws[k]).map_or([1000.0, 1000.0], |e| [e[1][0] - e[0][0], e[1][1] - e[0][1]]))
+            .collect();
+        let (kn, key_at) = elevations::lay_out_in(&key_sizes, [x0, top - key_h, x1, top], key_start, [10.0, 12.0, 16.0]);
+        let sheet = run("drawing.sheet.add", json!({"name": names[p]}))?["sheet"]
+            .as_str()
+            .ok_or("drawing.sheet.add gave no sheet id")?
+            .to_string();
+        let mut next = 0;
+        for (j, &k) in keyed.iter().enumerate() {
+            let wall = &ws[k];
+            let centre = key_at[j];
+            let mut args = json!({"sheet": sheet, "view": view_for(wall.front), "scale": format!("1:{kn}"),
+                "position_mm": [round(centre[0]), round(centre[1])],
+                "source": {"occurrences": wall.occurrences.iter().map(|o| json!([o])).collect::<Vec<_>>()}});
+            if let Some(hw) = l.hardware {
+                args["hide"] = json!([[hw]]);
+            }
+            let view = run("drawing.view.base", args)?;
+            let vid = view["view"].as_str().ok_or("drawing.view.base gave no view id")?.to_string();
+            let frame = Frame::read(&run("drawing.view.inspect", json!({"view": vid}))?)
+                .ok_or("drawing.view.inspect gave no view direction")?;
+            let s = key_sizes[j];
+            let under = [round(centre[0] - s[0] / kn / 2.0), round(centre[1] - s[1] / kn / 2.0 - 10.0)];
+            run("drawing.note.add", json!({"anchor": {"sheet": sheet}, "at": under, "align": "left", "cap_mm": 3.5,
+                "content": format!("{} - KEY", wall.name)}))?;
+            for cut in here.iter().filter(|c| c.wall == k) {
+                let sec = run("drawing.view.section", json!({"parent": vid, "line": line(cut, wall.front, &frame)}))?;
+                let sid = sec["view"].as_str().ok_or("drawing.view.section gave no view id")?.to_string();
+                let letter = sec["letter"].as_str().unwrap_or_default().to_string();
+                // the cuts are placed in their order on the page; this one's place is its index there
+                let idx = here.iter().position(|c| std::ptr::eq(c, cut)).unwrap_or(next);
+                let c = at[idx];
+                run("drawing.view.edit", json!({"view": sid, "set": {"scale": format!("1:{n}"),
+                    "place": {"at": [round(c[0]), round(c[1])]}, "label": {"show_scale": false},
+                    "hide": hidden(&l, wall, cut)}}))?;
+                let foot = [round(c[0] - cut.size[0] / n / 2.0), round(c[1] - cut.size[1] / n / 2.0 - 9.0)];
+                run("drawing.note.add", json!({"anchor": {"sheet": sheet}, "at": foot, "align": "left", "cap_mm": 3.5,
+                    "content": caption(&l, cut)}))?;
+                run("drawing.note.add", json!({"anchor": {"sheet": sheet}, "at": [foot[0], round(foot[1] - 6.0)],
+                    "align": "left", "cap_mm": 2.5, "content": format!("SCALE: {}", fmt::arch_scale(n, &shop.units))}))?;
+                drawn.push(json!({"section": letter, "wall": wall.name, "cabinets": caption(&l, cut), "view": sid, "sheet": names[p]}));
+                next += 1;
+            }
+        }
+        made.push(json!({"sheet": sheet, "name": names[p], "scale": format!("1:{n}")}));
+        scales.push(n);
+        key_scales.push(kn);
+    }
+    // the smallest scale any page uses, as one sheet's run reported it before
+    let n = scales.iter().cloned().fold(0.0, f64::max);
+    let kn = key_scales.iter().cloned().fold(0.0, f64::max);
+    Ok(json!({"sheet": made[0]["sheet"], "name": name, "scale": format!("1:{n}"), "key_scale": format!("1:{kn}"),
+        "sheets": made, "sections": drawn}))
+}
+
+/// The sections split into pages, in order: each page's scale (the largest from `start` that
+/// fits, never smaller than 1:`smallest`), the centres of its sections, and which of `sizes`
+/// it holds (from, count). A section too big for a page at 1:`smallest` gets a page of its own.
+pub fn pages(sizes: &[[f64; 2]], region: [f64; 4], start: f64, smallest: f64, room: [f64; 3]) -> Vec<(f64, Vec<[f64; 2]>, usize, usize)> {
+    let fit = |part: &[[f64; 2]]| {
+        let (n, at) = elevations::lay_out_in(part, region, start, room);
+        (n <= smallest && at.len() == part.len()).then_some((n, at))
+    };
+    let mut out = Vec::new();
+    let mut from = 0;
+    while from < sizes.len() {
+        let mut count = 1;
+        while from + count < sizes.len() && fit(&sizes[from..from + count + 1]).is_some() {
+            count += 1;
+        }
+        let (n, at) = fit(&sizes[from..from + count]).unwrap_or_else(|| {
+            let [x0, y0, x1, y1] = region;
+            (smallest, vec![[(x0 + x1) / 2.0, (y0 + y1) / 2.0]])
+        });
+        out.push((n, at, from, count));
+        from += count;
+    }
+    out
 }
 
 #[cfg(test)]
@@ -324,6 +373,23 @@ mod tests {
         let li = line(r, ws[1].front, &left);
         let at = li["points"][0][0].as_f64().unwrap();
         assert!((at - round(r.at)).abs() < 0.01 || (at + round(r.at)).abs() < 0.01, "{at} {}", r.at);
+    }
+
+    #[test]
+    fn never_smaller_than_the_smallest_scale() {
+        // eight 24 x 34-1/2 in sections in a small region: 1:8 holds a few, the rest go on more pages
+        let sizes = vec![[600.0, 876.3]; 8];
+        let region = [25.0, 25.0, 400.0, 200.0];
+        let p = pages(&sizes, region, 8.0, 8.0, [14.0, 16.0, 24.0]);
+        assert!(p.len() > 1, "{p:?}");
+        assert!(p.iter().all(|(n, at, _, count)| *n == 8.0 && at.len() == *count));
+        assert_eq!(p.iter().map(|x| x.3).sum::<usize>(), 8);
+        // with room for them all, one page
+        assert_eq!(pages(&sizes, [25.0, 25.0, 900.0, 400.0], 8.0, 8.0, [14.0, 16.0, 24.0]).len(), 1);
+        // a shop that allows smaller gets one page at a smaller scale
+        let one = pages(&sizes, region, 8.0, 96.0, [14.0, 16.0, 24.0]);
+        assert_eq!(one.len(), 1);
+        assert!(one[0].0 > 8.0);
     }
 
     #[test]

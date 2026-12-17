@@ -1,18 +1,25 @@
-//! Assembly sheets: one sheet per cabinet for the people who build it, on the open drawing
-//! (started by hand from the shop's 11 x 17 template). Each sheet has:
+//! Assembly sheets: one sheet for each different assembly, for the people who build it, to the
+//! rules in docs/assembly-sheet-rules.md:
 //!
-//! - a header: the cabinet's number on the plan, its name, size and quantity;
-//! - its parts down the left, read from its bodies' boxes (name, quantity, L x W x T);
-//! - an axo picture of the cabinet alone, at the largest shop scale that fits, with its width,
-//!   depth and height in true length;
-//! - its specifications under the picture: size, contents and wall.
+//! - matching cabinets share one sheet, their plan numbers as its mark and their count as QTY; a
+//!   different size, contents, part, material or hardware count makes a different assembly;
+//! - each base run's toe kick (its cabinets' plinth or kick boards) is an assembly of its own,
+//!   TK1, TK2, on its own sheet;
+//! - 8.5 x 11 portrait, one page per assembly, no title block (`assembly.paper` "drawing" keeps
+//!   the drawing's own paper);
+//! - top to bottom: a header (the mark large on the left with a one-line description; the job,
+//!   size, QTY, sheet number of all of them, wall and scale on the right), the views (an axo
+//!   with width, depth and height, and the front; a toe kick's axo and top), the parts list
+//!   (item, qty, part, material as thickness and name, size; case parts first, fronts last), the
+//!   hardware counted from the model, and short notes;
+//! - text never smaller than 3/32 in: when a sheet is full the views get smaller, not the text.
 //!
-//! The first sheet is used for the first cabinet when nothing is on it yet; the rest are added
-//! after the last sheet and take its paper and title block. A sheet whose name is already in the
-//! drawing is left alone, so running it again adds only the cabinets that are new.
+//! The first sheet is used when nothing is on it yet; the rest are added after the last sheet. A
+//! sheet whose name is already in the drawing is left alone, so running it again adds only the
+//! assemblies that are new.
 
 use crate::fmt;
-use crate::plan::{self, Box3, Cabinet, Layout};
+use crate::plan::{self, union, Box3, Cabinet, Layout};
 use crate::shop::Shop;
 use crate::Run;
 use serde_json::{json, Value};
@@ -20,50 +27,58 @@ use serde_json::{json, Value};
 /// The scales a picture may be drawn at, 1:n, largest first.
 pub const LADDER: [f64; 12] = [1.0, 2.0, 3.0, 4.0, 6.0, 8.0, 12.0, 16.0, 24.0, 32.0, 48.0, 96.0];
 
-/// Host calls one cabinet's sheet takes: the sheet, its view, its parts' edges, three
-/// dimensions and six notes.
-const PER_SHEET: usize = 14;
+/// Host calls one sheet may take: the sheet and its paper, two views, its parts' edges, three
+/// dimensions and its notes.
+const PER_SHEET: usize = 26;
 /// What a run may spend in all (SolidCraft's limit is 256), leaving room to read the design.
 const BUDGET: usize = 240;
 
-/// Regions of the sheet, mm from its lower-left corner: [x0, y0, x1, y1].
+/// Letter paper, portrait, mm.
+pub const LETTER: [f64; 2] = [215.9, 279.4];
+/// The smallest text on a sheet: 3/32 in, on a capital.
+pub const MIN_CAP: f64 = 2.38;
+/// A note's line pitch, in text heights (measured on SolidCraft 0.64's sheets).
+const LINE: f64 = 1.667;
+/// The width of a capital, in text heights, for laying out columns.
+const CHAR: f64 = 0.8;
+
+/// How a sheet is laid out: its size, margin and text heights, mm.
 #[derive(Debug, Clone, PartialEq)]
-pub struct Regions {
-    pub header_at: [f64; 2],
-    pub parts: [f64; 4],
-    pub picture: [f64; 4],
-    pub specs_at: [f64; 2],
+pub struct Page {
+    pub size: [f64; 2],
+    pub margin: f64,
+    /// Room kept clear down the right edge for a title strip (none on letter paper).
+    pub strip: f64,
     pub cap: f64,
-    pub header_cap: f64,
+    pub mark_cap: f64,
 }
 
-impl Regions {
-    /// The shop's regions (`assembly` in shop.json), each one it leaves out laid out in the
-    /// sheet's drawing space, with the title strip down the right edge left clear.
-    pub fn for_sheet(shop: &Shop, size: [f64; 2]) -> Regions {
-        let [w, h] = size;
-        let (x0, y0) = (15.0, 15.0);
-        let (x1, y1) = (w - (0.08 * w + 15.0), h - 15.0);
-        let (aw, ah) = (x1 - x0, y1 - y0);
-        let split = x0 + 0.36 * aw;
+impl Page {
+    /// The shop's `assembly` settings (`margin_mm`, `cap_mm`, `header_cap_mm`) on a sheet of
+    /// `size`; `letter` when the plugin made the sheet letter paper itself.
+    pub fn for_sheet(shop: &Shop, size: [f64; 2], letter: bool) -> Page {
         let a = &shop.assembly;
-        let pt = |k: &str, d: [f64; 2]| match &a[k] {
-            v if v.is_array() => [v[0].as_f64().unwrap_or(d[0]), v[1].as_f64().unwrap_or(d[1])],
-            _ => d,
-        };
-        let rect = |k: &str, d: [f64; 4]| match &a[k] {
-            v if v.is_array() => [0, 1, 2, 3].map(|i| v[i].as_f64().unwrap_or(d[i])),
-            _ => d,
-        };
-        Regions {
-            header_at: pt("header_at_mm", [x0, y1 - 6.0]),
-            parts: rect("parts_mm", [x0, y0, split - 8.0, y1 - 16.0]),
-            picture: rect("picture_mm", [split + 4.0, y0 + 0.24 * ah, x1, y1 - 14.0]),
-            specs_at: pt("specs_at_mm", [split + 4.0, y0 + 0.20 * ah]),
-            cap: a["cap_mm"].as_f64().unwrap_or(3.2),
-            header_cap: a["header_cap_mm"].as_f64().unwrap_or(5.0),
+        Page {
+            size,
+            margin: a["margin_mm"].as_f64().unwrap_or(12.0).max(10.2),
+            strip: if letter { 0.0 } else { 0.08 * size[0] + 3.0 },
+            cap: a["cap_mm"].as_f64().unwrap_or(2.5).max(MIN_CAP),
+            mark_cap: a["header_cap_mm"].as_f64().unwrap_or(7.0).max(MIN_CAP),
         }
     }
+
+    fn pitch(&self) -> f64 {
+        LINE * self.cap
+    }
+
+    fn x1(&self) -> f64 {
+        self.size[0] - self.margin - self.strip
+    }
+}
+
+/// Whether the sheets are made letter paper (the default) or keep the drawing's.
+pub fn letter_paper(shop: &Shop) -> bool {
+    shop.assembly["paper"].as_str().unwrap_or("letter") != "drawing"
 }
 
 /// The largest scale on the ladder at which a W x H x D box, drawn iso, fits in `w` x `h` mm
@@ -212,28 +227,133 @@ pub fn part_name(cabinet: &str, body: &str) -> String {
     words.join(" ").to_uppercase()
 }
 
-/// The cabinet's parts from its bodies' boxes: name, quantity and size (longest first, the
-/// thickness last), alike ones counted together, in the order first met. The sizes are boxes,
-/// so a shaped part reads its overall size.
-pub fn parts(c: &Cabinet, shop: &Shop) -> Vec<(String, usize, String)> {
-    let mut out: Vec<(String, usize, String)> = Vec::new();
-    for (name, b) in &c.bodies {
-        let mut s = [0, 1, 2].map(|i| b[1][i] - b[0][i]);
-        s.sort_by(|a, b| b.total_cmp(a));
-        let size = s.map(|v| fmt::length(v, "mm", &shop.units, shop.fraction)).join(" x ");
-        let part = part_name(&c.name, name);
-        match out.iter_mut().find(|(p, _, z)| *p == part && *z == size) {
+/// One row of a parts list: how many in one assembly, the part, its material (thickness and
+/// name) and size (longest first, the thickness last). `order` puts case parts first, then
+/// drawer boxes and rollouts, and fronts last.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Part {
+    pub name: String,
+    pub qty: usize,
+    pub material: String,
+    pub size: String,
+    pub order: u8,
+}
+
+/// A body's name in its cabinet: "Sink Door L" is "Door L".
+fn own<'a>(c: &Cabinet, body: &'a str) -> &'a str {
+    body.strip_prefix(&*c.name).unwrap_or(body).trim()
+}
+
+/// Whether a cabinet's part is its toe kick: Woodwork's plinth (and its return) or kick board.
+pub fn is_kick(own: &str) -> bool {
+    matches!(own.split_whitespace().next(), Some("Plinth" | "Kick" | "Toe"))
+}
+
+fn order(own: &str) -> u8 {
+    match crate::report::kind(own) {
+        "case" => 0,
+        "drawer_boxes" => 1,
+        "rollouts" => 2,
+        _ => 3,
+    }
+}
+
+/// A part's material as the list writes it: its thickness and full name, "3/4 Mahogany"; a name
+/// that starts with its thickness already ("3/4 Prefinished Maple Plywood") as it is. A body
+/// with no material says so rather than guess.
+pub fn material(name: &str, thick_mm: f64, shop: &Shop) -> String {
+    let t = match shop.units.as_str() {
+        "mm" => format!("{} mm", fmt::length(thick_mm, "mm", "mm", shop.fraction)),
+        _ => fmt::length(thick_mm, "mm", &shop.units, shop.fraction),
+    };
+    let name = name.trim();
+    let text = if name.is_empty() {
+        format!("{t}, NO MATERIAL IN MODEL")
+    } else if name.starts_with(|ch: char| ch.is_ascii_digit()) {
+        name.to_string()
+    } else {
+        format!("{t} {name}")
+    };
+    if shop.uppercase { text.to_uppercase() } else { text }
+}
+
+/// One body as a piece of a parts list.
+struct Piece {
+    name: String,
+    side: &'static str,
+    size: String,
+    material: String,
+    order: u8,
+}
+
+fn piece(c: &Cabinet, body: &str, b: &Box3, shop: &Shop) -> Piece {
+    let mut s = [0, 1, 2].map(|i| b[1][i] - b[0][i]);
+    s.sort_by(|a, b| b.total_cmp(a));
+    let own = own(c, body);
+    let side = match own.split_whitespace().last() {
+        Some("L") => "LEFT",
+        Some("R") => "RIGHT",
+        _ => "",
+    };
+    Piece {
+        name: part_name(&c.name, body),
+        side,
+        size: s.map(|v| fmt::length(v, "mm", &shop.units, shop.fraction)).join(" x "),
+        material: material(c.materials.get(body).map_or("", String::as_str), s[2], shop),
+        order: order(own),
+    }
+}
+
+/// Pieces alike in name, size and material counted as one row. Two rows of one name (a left
+/// side in the door material, a right one in the case's) say which side each is.
+fn group(pieces: Vec<Piece>) -> Vec<Part> {
+    let mut out: Vec<(Part, Vec<&'static str>)> = Vec::new();
+    for p in pieces {
+        match out.iter_mut().find(|(r, _)| r.name == p.name && r.size == p.size && r.material == p.material) {
+            Some((r, sides)) => {
+                r.qty += 1;
+                sides.push(p.side);
+            }
+            None => out.push((Part { name: p.name, qty: 1, material: p.material, size: p.size, order: p.order }, vec![p.side])),
+        }
+    }
+    let names: Vec<String> = out.iter().map(|(r, _)| r.name.clone()).collect();
+    for (r, sides) in out.iter_mut() {
+        let shared = names.iter().filter(|n| **n == r.name).count() > 1;
+        if shared && !sides[0].is_empty() && sides.iter().all(|s| *s == sides[0]) {
+            r.name = format!("{} {}", sides[0], r.name);
+        }
+    }
+    let mut rows: Vec<Part> = out.into_iter().map(|(r, _)| r).collect();
+    rows.sort_by_key(|r| r.order);
+    rows
+}
+
+/// The cabinet's parts from its bodies' boxes, a base's toe kick left out (it has its own
+/// sheet). The sizes are boxes, so a shaped part reads its overall size.
+pub fn parts(c: &Cabinet, shop: &Shop) -> Vec<Part> {
+    group((c.bodies.iter())
+        .filter(|(n, _)| c.upper || !is_kick(own(c, n)))
+        .map(|(n, b)| piece(c, n, b, shop))
+        .collect())
+}
+
+/// The cabinet's hardware, counted from the model's hardware bodies
+/// (`HW hinge (Sink:1/Sink Door L:1/HW hinge:20)`): item and quantity, in the order first met.
+pub fn hardware(l: &Layout, c: &Cabinet) -> Vec<(String, usize)> {
+    let mut out: Vec<(String, usize)> = Vec::new();
+    for b in &l.hardware_bodies {
+        let Some((what, path)) = b.split_once(" (") else { continue };
+        if path.split(':').next() != Some(&*c.name) {
+            continue;
+        }
+        let item = what.trim_start_matches("HW ").trim().to_uppercase();
+        match out.iter_mut().find(|(i, _)| *i == item) {
             Some(row) => row.1 += 1,
-            None => out.push((part, 1, size)),
+            None => out.push((item, 1)),
         }
     }
     out
-}
-
-/// The header: 4  BASE  36 W x 34-1/2 H x 23-5/8 D  QTY 1.
-pub fn header(l: &Layout, i: usize, shop: &Shop) -> String {
-    let c = &l.cabinets[i];
-    format!("{}  {}  {}  QTY 1", tag(l, i), plan::code(c, &shop.codes), plan::size(c, shop))
 }
 
 fn tag(l: &Layout, i: usize) -> String {
@@ -243,9 +363,43 @@ fn tag(l: &Layout, i: usize) -> String {
     }
 }
 
-/// The sheet's name: its number on the plan and its name, "4 BASE".
-pub fn sheet_name(l: &Layout, i: usize, shop: &Shop) -> String {
-    format!("{} {}", tag(l, i), plan::code(&l.cabinets[i], &shop.codes))
+/// What makes two cabinets one assembly: everything the sheet shows of them.
+fn signature(l: &Layout, i: usize, shop: &Shop) -> String {
+    let c = &l.cabinets[i];
+    format!(
+        "{}|{}|{}|{}|{:?}|{:?}",
+        c.upper,
+        plan::code(c, &shop.codes),
+        plan::size(c, shop),
+        plan::contents(c),
+        parts(c, shop),
+        hardware(l, c)
+    )
+}
+
+/// The cabinets as assemblies: matching ones together, each group in plan order.
+pub fn groups(l: &Layout, shop: &Shop) -> Vec<Vec<usize>> {
+    let mut order: Vec<usize> = (0..l.cabinets.len()).collect();
+    order.sort_by_key(|&i| l.numbers[i]);
+    let mut out: Vec<(String, Vec<usize>)> = Vec::new();
+    for i in order {
+        let s = signature(l, i, shop);
+        match out.iter_mut().find(|(k, _)| *k == s) {
+            Some((_, g)) => g.push(i),
+            None => out.push((s, vec![i])),
+        }
+    }
+    out.into_iter().map(|(_, g)| g).collect()
+}
+
+/// An assembly's mark: its cabinets' plan numbers, "1, 4, 6".
+pub fn mark(l: &Layout, g: &[usize]) -> String {
+    g.iter().map(|&i| tag(l, i)).collect::<Vec<_>>().join(", ")
+}
+
+/// The sheet's name: its mark and its name, "1, 4 BASE".
+pub fn sheet_name(l: &Layout, g: &[usize], shop: &Shop) -> String {
+    format!("{} {}", mark(l, g), plan::code(&l.cabinets[g[0]], &shop.codes))
 }
 
 fn wall_of(l: &Layout, i: usize) -> String {
@@ -255,12 +409,57 @@ fn wall_of(l: &Layout, i: usize) -> String {
         .unwrap_or_default()
 }
 
+/// The wall an assembly's cabinets stand on, or SEVERAL WALLS.
+fn walls_of(l: &Layout, g: &[usize]) -> String {
+    let w = wall_of(l, g[0]);
+    match g.iter().all(|&i| wall_of(l, i) == w) {
+        true => w,
+        false => "SEVERAL WALLS".into(),
+    }
+}
+
+/// A base run's toe kick: the plinth and kick boards of its cabinets, as one assembly.
+#[derive(Debug, Clone)]
+pub struct Kick {
+    pub mark: String,
+    pub wall: String,
+    pub cabinets: Vec<usize>,
+    pub parts: Vec<Part>,
+    /// Its overall length, height and depth, mm.
+    pub size: [f64; 3],
+}
+
+/// Each base run's toe kick, TK1, TK2 in plan order, where its cabinets have one.
+pub fn kicks(l: &Layout, shop: &Shop) -> Vec<Kick> {
+    let mut out = Vec::new();
+    for r in l.runs.iter().filter(|r| !r.upper) {
+        let mut pieces = Vec::new();
+        let mut boxes = Vec::new();
+        for &i in &r.cabinets {
+            let c = &l.cabinets[i];
+            for (n, b) in c.bodies.iter().filter(|(n, _)| is_kick(own(c, n))) {
+                pieces.push(piece(c, n, b, shop));
+                boxes.push(*b);
+            }
+        }
+        let Some(b) = union(boxes.into_iter()) else { continue };
+        let u = l.cabinets[r.cabinets[0]].u;
+        let (dx, dy) = (b[1][0] - b[0][0], b[1][1] - b[0][1]);
+        let (along, across) = if u[0].abs() > u[1].abs() { (dx, dy) } else { (dy, dx) };
+        out.push(Kick {
+            mark: format!("TK{}", out.len() + 1),
+            wall: r.wall.clone(),
+            cabinets: r.cabinets.clone(),
+            parts: group(pieces),
+            size: [along, b[1][2] - b[0][2], across],
+        });
+    }
+    out
+}
+
 fn round2(p: [f64; 2]) -> Value {
     json!([(p[0] * 100.0).round() / 100.0, (p[1] * 100.0).round() / 100.0])
 }
-
-/// A note's line pitch, in text heights (measured on SolidCraft 0.64's sheets).
-const LINE: f64 = 1.667;
 
 /// Where a note of `lines` lines goes so that its first line hangs from `top`: SolidCraft
 /// places a note by the middle of its block of lines (measured: a 16-line list at 3.2 mm
@@ -269,47 +468,155 @@ fn hang(top: [f64; 2], lines: usize, cap: f64) -> [f64; 2] {
     [top[0], top[1] - lines as f64 * LINE * cap / 2.0]
 }
 
-/// The notes of one sheet, after its view: header, parts columns and specifications.
-pub fn notes(l: &Layout, i: usize, shop: &Shop, sheet: &str, r: &Regions, scale: f64) -> Vec<Value> {
-    let c = &l.cabinets[i];
-    let note = |at: [f64; 2], cap: f64, content: String| {
-        json!({"anchor": {"sheet": sheet}, "at": round2(at), "align": "left", "cap_mm": cap, "content": content})
+/// What one sheet says, apart from its views.
+pub struct Text<'a> {
+    pub mark: String,
+    pub description: String,
+    /// The header's right side under the job: size, QTY and sheet number, wall, scale.
+    pub right: Vec<String>,
+    pub parts: &'a [Part],
+    /// None for an assembly whose hardware the plugin can't count (a toe kick).
+    pub hardware: Option<&'a [(String, usize)]>,
+    pub notes: Vec<String>,
+}
+
+/// A sheet's notes, top to bottom (header, parts list, hardware, notes), and the region left
+/// for its views between the header and the parts list: [x0, y0, x1, y1].
+pub fn sheet_notes(page: &Page, sheet: &str, t: &Text) -> (Vec<Value>, [f64; 4]) {
+    let note = |at: [f64; 2], cap: f64, align: &str, content: Value| {
+        json!({"anchor": {"sheet": sheet}, "at": round2(at), "align": align, "cap_mm": cap, "content": content})
     };
-    let mut out = vec![note(r.header_at, r.header_cap, header(l, i, shop))];
-    let rows = parts(c, shop);
-    let pad = |v: String| if v.is_empty() { " ".to_string() } else { v };
-    let mut qty = vec!["QTY".to_string()];
-    let mut name = vec!["PART".to_string()];
-    let mut size = vec!["L x W x T".to_string()];
-    for (p, n, z) in &rows {
-        qty.push(n.to_string());
-        name.push(pad(p.clone()));
-        size.push(z.clone());
+    let (cap, pitch, m) = (page.cap, page.pitch(), page.margin);
+    let (x0, x1, top) = (m, page.x1(), page.size[1] - m);
+    let mut out = Vec::new();
+    // header: the mark and its description on the left, the job and the rest on the right
+    let desc_cap = (cap * 1.2).max(MIN_CAP);
+    out.push(note(hang([x0, top], 1, page.mark_cap), page.mark_cap, "left", json!(t.mark)));
+    let desc_top = top - page.mark_cap * LINE;
+    out.push(note(hang([x0, desc_top], 1, desc_cap), desc_cap, "left", json!(t.description)));
+    let job = json!([{"field": {"source": "drawing", "key": "properties.project"}}, {"text": "  "},
+        {"field": {"source": "drawing", "key": "properties.description"}}]);
+    out.push(note(hang([x1, top], 1, desc_cap), desc_cap, "right", job));
+    let right_top = top - desc_cap * LINE - 1.0;
+    out.push(note(hang([x1, right_top], t.right.len(), cap), cap, "right", json!(t.right.join("\n"))));
+    let header_low = (desc_top - desc_cap * LINE).min(right_top - t.right.len() as f64 * pitch) - 3.0;
+    // columns of text, each as wide as its widest line
+    let columns = |y_top: f64, cols: Vec<Vec<String>>, out: &mut Vec<Value>| {
+        let mut x = x0;
+        for col in cols {
+            let wide = col.iter().map(|s| s.chars().count()).max().unwrap_or(0) as f64;
+            out.push(note(hang([x, y_top], col.len(), cap), cap, "left", json!(col.join("\n"))));
+            x += wide * cap * CHAR + cap * 2.0;
+        }
+    };
+    let mut y = m;
+    // notes at the foot, five at most
+    if !t.notes.is_empty() {
+        let mut lines = vec!["NOTES".to_string()];
+        lines.extend(t.notes.iter().take(5).cloned());
+        columns(y + lines.len() as f64 * pitch, vec![lines.clone()], &mut out);
+        y += lines.len() as f64 * pitch + cap;
     }
-    let widest = |col: &[String]| col.iter().map(|t| t.chars().count()).max().unwrap_or(0) as f64;
-    // the parts hang from under the header; set smaller when they would run past the region
-    let top = r.header_at[1] - r.header_cap * 2.4;
-    let room = top - r.parts[1];
-    let cap = r.cap.min(room / (qty.len() as f64 * LINE));
-    let x0 = r.parts[0];
-    let step = |col: &[String]| widest(col) * cap * 0.88 + cap * 2.0;
-    let x1 = x0 + step(&qty);
-    let x2 = x1 + step(&name);
-    out.push(note(hang([x0, top], qty.len(), cap), cap, qty.join("\n")));
-    out.push(note(hang([x1, top], name.len(), cap), cap, name.join("\n")));
-    out.push(note(hang([x2, top], size.len(), cap), cap, size.join("\n")));
-    let labels = ["SIZE", "CONTENTS", "WALL", "SCALE"];
-    let contents = plan::contents(c);
-    let values = [
-        plan::size(c, shop),
-        if contents.is_empty() { "-".into() } else { contents },
-        wall_of(l, i),
-        fmt::arch_scale(scale, &shop.units),
-    ];
-    let lw = labels.iter().map(|t| t.len()).max().unwrap_or(0) as f64 * r.cap * 0.88 + r.cap * 2.0;
-    out.push(note(hang(r.specs_at, 4, r.cap), r.cap, labels.join("\n")));
-    out.push(note(hang([r.specs_at[0] + lw, r.specs_at[1]], 4, r.cap), r.cap, values.join("\n")));
-    out
+    // hardware above them
+    if let Some(hw) = t.hardware {
+        match hw.is_empty() {
+            true => {
+                columns(y + pitch, vec![vec!["HARDWARE: NONE IN THE MODEL".to_string()]], &mut out);
+                y += pitch + cap;
+            }
+            false => {
+                let mut qty = vec!["QTY".to_string()];
+                let mut item = vec!["HARDWARE".to_string()];
+                for (i, n) in hw {
+                    qty.push(n.to_string());
+                    item.push(i.clone());
+                }
+                columns(y + qty.len() as f64 * pitch, vec![qty.clone(), item], &mut out);
+                y += qty.len() as f64 * pitch + cap;
+            }
+        }
+    }
+    // the parts list above the hardware
+    let mut cols: Vec<Vec<String>> =
+        ["ITEM", "QTY", "PART", "MATERIAL", "SIZE (L x W x T)"].iter().map(|h| vec![h.to_string()]).collect();
+    for (k, p) in t.parts.iter().enumerate() {
+        cols[0].push((k + 1).to_string());
+        cols[1].push(p.qty.to_string());
+        cols[2].push(p.name.clone());
+        cols[3].push(p.material.clone());
+        cols[4].push(p.size.clone());
+    }
+    let rows = cols[0].len() as f64;
+    columns(y + rows * pitch, cols, &mut out);
+    y += rows * pitch + 4.0;
+    (out, [x0, y, x1, header_low])
+}
+
+/// The largest scale on the ladder at which a W x H x D cabinet fits the views region: its axo
+/// on the left (with room for its dimensions) and its front view on the right.
+pub fn fit_views(width: f64, height: f64, depth: f64, region: [f64; 4]) -> (f64, [f64; 2], [f64; 2]) {
+    let [x0, y0, x1, y1] = region;
+    let split = x0 + 0.62 * (x1 - x0);
+    let n_axo = fit_scale(width, height, depth, split - x0, y1 - y0);
+    let n_front = (LADDER.iter().copied())
+        .find(|n| width / n <= x1 - split - 12.0 && height / n <= y1 - y0 - 12.0)
+        .unwrap_or(*LADDER.last().unwrap());
+    let n = n_axo.max(n_front);
+    let mid = (y0 + y1) / 2.0;
+    (n, [(x0 + split) / 2.0, mid], [(split + x1) / 2.0, mid])
+}
+
+/// A toe kick's views: its axo above and its top view below, at one scale.
+pub fn fit_kick(size: [f64; 3], region: [f64; 4]) -> (f64, [f64; 2], [f64; 2]) {
+    let [x0, y0, x1, y1] = region;
+    let split = y0 + 0.45 * (y1 - y0);
+    let [len, h, d] = size;
+    let n_axo = fit_scale(len, h, d, x1 - x0, y1 - split);
+    let n_top = (LADDER.iter().copied())
+        .find(|n| len / n <= x1 - x0 - 12.0 && d / n <= split - y0 - 12.0)
+        .unwrap_or(*LADDER.last().unwrap());
+    let x = (x0 + x1) / 2.0;
+    (n_axo.max(n_top), [x, (split + y1) / 2.0], [x, (y0 + split) / 2.0])
+}
+
+/// What a toe kick's views leave out of its run's cabinets: the hardware, the doors and drawers
+/// (`hide`), and every one of the cabinets' own bodies that is not the kick (`hide_bodies`).
+pub fn kick_hidden(l: &Layout, k: &Kick) -> (Value, Value) {
+    let mut hide: Vec<Value> = l.hardware.into_iter().map(|h| json!([h])).collect();
+    let mut bodies = Vec::new();
+    for &i in &k.cabinets {
+        let c = &l.cabinets[i];
+        for (_, occ) in &c.children {
+            hide.push(json!([c.occurrence, occ]));
+        }
+        let in_child = |n: &str| (c.children.iter()).any(|(cn, _)| n.strip_prefix(&**cn).is_some_and(|r| r.is_empty() || r.starts_with(' ')));
+        for (n, _) in c.bodies.iter().filter(|(n, _)| !is_kick(own(c, n)) && !in_child(n)) {
+            bodies.push(json!({"path": [c.occurrence], "body": n}));
+        }
+    }
+    (json!(hide), json!(bodies))
+}
+
+/// Makes the next sheet: the first one when nothing is on it yet, else a new one after the last;
+/// letter portrait with no title block unless the shop keeps the drawing's paper.
+fn new_sheet(run: &mut Run, first_free: &mut Option<String>, name: &str, letter: bool) -> Result<String, String> {
+    let mut args = json!({"name": name});
+    if letter {
+        args["size"] = json!({"standard": "letter"});
+        args["orientation"] = json!("portrait");
+        args["title_block"] = Value::Null;
+    }
+    match first_free.take() {
+        Some(id) => {
+            args["sheet"] = json!(id);
+            run("drawing.sheet.set", args)?;
+            Ok(id)
+        }
+        None => {
+            let added = run("drawing.sheet.add", args)?;
+            Ok(added["sheet"].as_str().ok_or("drawing.sheet.add gave no sheet id")?.to_string())
+        }
+    }
 }
 
 /// The cabinets the user chose: those selected (any of their bodies, or the cabinet itself), or
@@ -347,14 +654,18 @@ pub fn assembly(params: &Value, shop: &Shop, run: &mut Run) -> Result<Value, Str
     };
     let l = plan::read(run)?;
     let picked = chosen(&l, which, &selection)?;
+    // whole assemblies: a group is drawn when any of its cabinets is chosen, and counts them all
+    let todo: Vec<Vec<usize>> = groups(&l, shop).into_iter().filter(|g| g.iter().any(|i| picked.contains(i))).collect();
+    let kicks: Vec<Kick> = kicks(&l, shop).into_iter().filter(|k| k.cabinets.iter().any(|i| picked.contains(i))).collect();
     let drawing = crate::sheet::open_drawing(run)?;
     let sheets = drawing["sheets"].as_array().cloned().unwrap_or_default();
     let first = sheets.first().ok_or("the open drawing has no sheet")?;
-    let size = [
-        first["size_mm"][0].as_f64().unwrap_or(431.8),
-        first["size_mm"][1].as_f64().unwrap_or(279.4),
-    ];
-    let regions = Regions::for_sheet(shop, size);
+    let letter = letter_paper(shop);
+    let size = match letter {
+        true => LETTER,
+        false => [first["size_mm"][0].as_f64().unwrap_or(431.8), first["size_mm"][1].as_f64().unwrap_or(279.4)],
+    };
+    let page = Page::for_sheet(shop, size, letter);
     // fractions where the shop and the drawing are both in inches
     let fractions = shop.units == "in" && drawing["units"]["fixed"]["unit"] == "in"
         && [2, 4, 8, 16, 32, 64].contains(&shop.fraction);
@@ -362,11 +673,14 @@ pub fn assembly(params: &Value, shop: &Shop, run: &mut Run) -> Result<Value, Str
     let mut first_free = (first["views"].as_array().is_none_or(|v| v.is_empty()))
         .then(|| first["id"].as_str().unwrap_or_default().to_string());
     let room = BUDGET.saturating_sub(10 + l.cabinets.len() * 2) / PER_SHEET;
+    let total = todo.len() + kicks.len();
     let mut made = Vec::new();
     let mut skipped = Vec::new();
     let mut left_out = Vec::new();
-    for &i in &picked {
-        let name = sheet_name(&l, i, shop);
+    let mut problems = Vec::new();
+    let kick_of = |i: usize| kicks.iter().find(|k| k.cabinets.contains(&i)).map(|k| k.mark.clone());
+    for (number, g) in todo.iter().enumerate() {
+        let name = sheet_name(&l, g, shop);
         if exists(&name) {
             skipped.push(name);
             continue;
@@ -375,33 +689,50 @@ pub fn assembly(params: &Value, shop: &Shop, run: &mut Run) -> Result<Value, Str
             left_out.push(name);
             continue;
         }
+        let i = g[0];
         let c = &l.cabinets[i];
-        let sheet = match first_free.take() {
-            Some(id) => {
-                run("drawing.sheet.set", json!({"sheet": id, "name": name}))?;
-                id
-            }
-            None => {
-                let added = run("drawing.sheet.add", json!({"name": name}))?;
-                added["sheet"].as_str().ok_or("drawing.sheet.add gave no sheet id")?.to_string()
-            }
+        let sheet = new_sheet(run, &mut first_free, &name, letter)?;
+        let rows = parts(c, shop);
+        let hw = hardware(&l, c);
+        let mut notes = Vec::new();
+        if let Some(tk) = kick_of(i) {
+            notes.push(format!("TOE KICK IS {tk}, ON ITS OWN SHEET."));
+        }
+        let contents = plan::contents(c);
+        let mut text = Text {
+            mark: mark(&l, g),
+            description: match contents.is_empty() {
+                true => plan::code(c, &shop.codes),
+                false => format!("{} - {}", plan::code(c, &shop.codes), contents),
+            },
+            right: vec![
+                plan::size(c, shop),
+                format!("QTY {}    ASSEMBLY SHEET {} OF {}", g.len(), number + 1, total),
+                walls_of(&l, g),
+            ],
+            parts: &rows,
+            hardware: Some(&hw),
+            notes,
         };
-        let r = &regions;
-        let n = fit_scale(
-            in_mm(c, "width"),
-            in_mm(c, "height"),
-            in_mm(c, "depth").max(if c.entry == "corner" { in_mm(c, "return") } else { 0.0 }),
-            r.picture[2] - r.picture[0],
-            r.picture[3] - r.picture[1],
-        );
-        let centre = [(r.picture[0] + r.picture[2]) / 2.0, (r.picture[1] + r.picture[3]) / 2.0];
+        let (_, region) = sheet_notes(&page, &sheet, &text);
+        let depth = in_mm(c, "depth").max(if c.entry == "corner" { in_mm(c, "return") } else { 0.0 });
+        let (n, axo_at, front_at) = fit_views(in_mm(c, "width"), in_mm(c, "height"), depth, region);
+        text.right.push(format!("SCALE {}", fmt::arch_scale(n, &shop.units)));
+        let (notes, _) = sheet_notes(&page, &sheet, &text);
+        let hide = l.hardware.map(|h| json!([[h]]));
         let mut args = json!({"sheet": sheet, "view": iso_for(c), "scale": format!("1:{n}"),
-            "position_mm": round2(centre), "source": {"occurrences": [[c.occurrence]]}});
-        if let Some(h) = l.hardware {
-            args["hide"] = json!([[h]]);
+            "position_mm": round2(axo_at), "source": {"occurrences": [[c.occurrence]]}});
+        if let Some(h) = &hide {
+            args["hide"] = h.clone();
         }
         let view = run("drawing.view.base", args)?;
         let vid = view["view"].as_str().ok_or("drawing.view.base gave no view id")?.to_string();
+        let mut front = json!({"sheet": sheet, "view": crate::elevations::view_for(c.front), "scale": format!("1:{n}"),
+            "position_mm": round2(front_at), "source": {"occurrences": [[c.occurrence]]}});
+        if let Some(h) = &hide {
+            front["hide"] = h.clone();
+        }
+        run("drawing.view.base", front)?;
         let edges = |run: &mut Run, s: &str| -> Result<(String, Vec<Value>), String> {
             let body = format!("{} {s}", c.name);
             let got = run("model.edges", json!({"body": body}))?;
@@ -426,15 +757,62 @@ pub fn assembly(params: &Value, shop: &Shop, run: &mut Run) -> Result<Value, Str
                 run("drawing.dimension.add", d)?;
             }
         }
-        for note in notes(&l, i, shop, &sheet, r, n) {
+        for note in notes {
             run("drawing.note.add", note)?;
         }
-        made.push(json!({"sheet": sheet, "name": name, "scale": format!("1:{n}")}));
+        made.push(json!({"sheet": sheet, "name": name, "qty": g.len(), "scale": format!("1:{n}")}));
+    }
+    for (j, k) in kicks.iter().enumerate() {
+        let name = format!("{} TOE KICK", k.mark);
+        if exists(&name) {
+            skipped.push(name);
+            continue;
+        }
+        if made.len() >= room {
+            left_out.push(name);
+            continue;
+        }
+        let sheet = new_sheet(run, &mut first_free, &name, letter)?;
+        let len = |mm: f64| fmt::length(mm, "mm", &shop.units, shop.fraction);
+        let marks = mark(&l, &k.cabinets);
+        let mut text = Text {
+            mark: k.mark.clone(),
+            description: format!("TOE KICK - {}", k.wall),
+            right: vec![
+                format!("{} L x {} H x {} D", len(k.size[0]), len(k.size[1]), len(k.size[2])),
+                format!("QTY 1    ASSEMBLY SHEET {} OF {}", todo.len() + j + 1, total),
+                format!("UNDER CABINETS {marks}"),
+            ],
+            parts: &k.parts,
+            hardware: None,
+            notes: vec!["FASTENERS ARE NOT CALLED OUT: THE MODEL HAS NONE FOR THE TOE KICK.".to_string()],
+        };
+        let (_, region) = sheet_notes(&page, &sheet, &text);
+        let (n, axo_at, top_at) = fit_kick(k.size, region);
+        text.right.push(format!("SCALE {}", fmt::arch_scale(n, &shop.units)));
+        let (notes, _) = sheet_notes(&page, &sheet, &text);
+        let (hide, hide_bodies) = kick_hidden(&l, k);
+        let source: Vec<Value> = k.cabinets.iter().map(|&i| json!([l.cabinets[i].occurrence])).collect();
+        // a view that SolidCraft refuses is reported, and the sheet keeps its lists
+        for (view, at) in [(iso_for(&l.cabinets[k.cabinets[0]]), axo_at), ("top", top_at)] {
+            let args = json!({"sheet": sheet, "view": view, "scale": format!("1:{n}"), "position_mm": round2(at),
+                "source": {"occurrences": source}, "hide": hide, "hide_bodies": hide_bodies});
+            if let Err(e) = run("drawing.view.base", args) {
+                problems.push(format!("{name}: {view} view: {e}"));
+            }
+        }
+        for note in notes {
+            run("drawing.note.add", note)?;
+        }
+        made.push(json!({"sheet": sheet, "name": name, "qty": 1, "scale": format!("1:{n}")}));
     }
     let mut out = json!({"sheets": made, "already_there": skipped});
     if !left_out.is_empty() {
         out["left_out"] = json!(left_out);
         out["note"] = json!("one run makes a limited number of sheets: run it again for the rest");
+    }
+    if !problems.is_empty() {
+        out["problems"] = json!(problems);
     }
     Ok(out)
 }
@@ -458,16 +836,29 @@ mod tests {
     }
 
     #[test]
-    fn fits_the_largest_scale() {
-        // a 36 x 34-1/2 x 23-5/8 base in the default 11 x 17 picture region
+    fn fits_the_views_on_letter() {
+        // a 36 x 34-1/2 x 23-5/8 base with a short parts list, on letter paper
         let shop = Shop::parse("{}").unwrap();
-        let r = Regions::for_sheet(&shop, [431.8, 279.4]);
-        let (w, h) = (r.picture[2] - r.picture[0], r.picture[3] - r.picture[1]);
-        assert!(w > 200.0 && h > 150.0, "{r:?}");
-        let n = fit_scale(914.4, 876.3, 600.0, w, h);
-        assert_eq!(n, 12.0);
+        let page = Page::for_sheet(&shop, LETTER, true);
+        assert_eq!((page.margin, page.cap, page.strip), (12.0, 2.5, 0.0));
+        let rows = vec![Part { name: "SIDE".into(), qty: 2, material: "3/4 MAPLE".into(), size: "1 x 2 x 3".into(), order: 0 }; 8];
+        let t = Text { mark: "4".into(), description: "BASE".into(), right: vec!["a".into(); 4], parts: &rows,
+            hardware: Some(&[]), notes: vec![] };
+        let (notes, r) = sheet_notes(&page, "s", &t);
+        assert!(r[3] - r[1] > 100.0 && r[2] - r[0] > 180.0, "{r:?}");
+        let (n, axo, front) = fit_views(914.4, 876.3, 600.0, r);
+        assert_eq!(n, 16.0);
+        assert!(axo[0] < front[0]);
+        // every note stays inside the margins
+        for v in &notes {
+            let y = v["at"][1].as_f64().unwrap();
+            assert!(y > 12.0 && y < 279.4 - 12.0, "{v}");
+        }
+        // text is never set below 3/32 in
+        let tiny = Shop::parse(r#"{"assembly": {"cap_mm": 1.5}}"#).unwrap();
+        assert_eq!(Page::for_sheet(&tiny, LETTER, true).cap, MIN_CAP);
         // a tall one drops a step
-        assert!(fit_scale(609.6, 2133.6, 600.0, w, h) > n);
+        assert!(fit_views(609.6, 2133.6, 600.0, r).0 > n);
     }
 
     #[test]
@@ -546,29 +937,81 @@ mod tests {
         let l = kitchen();
         let shop = Shop::parse("{}").unwrap();
         let p = parts(&l.cabinets[find(&l, "Sink")], &shop);
-        let names: Vec<&str> = p.iter().map(|(n, _, _)| n.as_str()).collect();
-        assert_eq!(names, ["SIDE", "BOTTOM", "RAIL FRONT", "RAIL BACK", "SHELF", "PLINTH", "BACK", "DOOR"], "{p:?}");
+        let names: Vec<&str> = p.iter().map(|r| r.name.as_str()).collect();
+        // the plinth is the toe kick's, the door last
+        assert_eq!(names, ["SIDE", "BOTTOM", "RAIL FRONT", "RAIL BACK", "SHELF", "BACK", "DOOR"], "{p:?}");
         let side = &p[0];
-        assert_eq!((side.1, side.2.as_str()), (2, "34-1/2 x 23-5/8 x 3/4"), "{p:?}");
-        assert_eq!(p.iter().find(|r| r.0 == "DOOR").unwrap().1, 2);
+        assert_eq!((side.qty, side.size.as_str()), (2, "34-1/2 x 23-5/8 x 3/4"), "{p:?}");
+        assert_eq!(side.material, "3/4, NO MATERIAL IN MODEL");
+        assert_eq!(p.last().unwrap().qty, 2);
         assert_eq!(part_name("Base 2", "Base 2 Shelf 1"), "SHELF");
         assert_eq!(part_name("Sink", "Sink Back"), "BACK");
     }
 
     #[test]
-    fn heads_and_names_the_sheet() {
+    fn names_materials_and_sides() {
+        let shop = Shop::parse("{}").unwrap();
+        assert_eq!(material("Mahogany", 19.05, &shop), "3/4 MAHOGANY");
+        assert_eq!(material("3/4 Prefinished Maple Plywood", 19.05, &shop), "3/4 PREFINISHED MAPLE PLYWOOD");
+        // a finished left side in the door material is its own row, and says which side
+        let mut l = kitchen();
+        let i = find(&l, "Sink");
+        l.cabinets[i].materials.insert("Sink Side L".into(), "Mahogany".into());
+        l.cabinets[i].materials.insert("Sink Side R".into(), "3/4 Prefinished Maple Plywood".into());
+        let p = parts(&l.cabinets[i], &shop);
+        assert_eq!(p[0].name, "LEFT SIDE");
+        assert_eq!(p[0].material, "3/4 MAHOGANY");
+        assert_eq!(p[1].name, "RIGHT SIDE");
+    }
+
+    #[test]
+    fn groups_matching_cabinets() {
+        let mut l = kitchen();
+        let shop = Shop::parse("{}").unwrap();
+        let n = groups(&l, &shop).len();
+        assert_eq!(n, 7);
+        // Base 2 made the same as Base joins its sheet
+        let (b, b2) = (find(&l, "Base"), find(&l, "Base 2"));
+        let base = l.cabinets[b].clone();
+        let rename = |s: &str| s.replacen("Base", "Base 2", 1);
+        l.cabinets[b2].params = base.params.clone();
+        l.cabinets[b2].bodies = base.bodies.iter().map(|(n, x)| (rename(n), *x)).collect();
+        l.cabinets[b2].materials = base.materials.iter().map(|(n, m)| (rename(n), m.clone())).collect();
+        let hw: Vec<String> = l.hardware_bodies.iter().filter(|h| h.contains("(Base:")).map(|h| h.replace("(Base:", "(Base 2:")).collect();
+        l.hardware_bodies.retain(|h| !h.contains("(Base 2:"));
+        l.hardware_bodies.extend(hw);
+        let g = groups(&l, &shop);
+        assert_eq!(g.len(), 6);
+        let both = g.iter().find(|g| g.contains(&b)).unwrap();
+        assert_eq!(both.len(), 2);
+        assert_eq!(sheet_name(&l, both, &shop), format!("{}, {} BASE", l.numbers[b].min(l.numbers[b2]), l.numbers[b].max(l.numbers[b2])));
+        // a different finished end makes it another assembly
+        l.cabinets[b2].materials.insert("Base 2 Side L".into(), "Mahogany".into());
+        assert_eq!(groups(&l, &shop).len(), 7);
+    }
+
+    #[test]
+    fn a_toe_kick_per_base_run() {
         let l = kitchen();
         let shop = Shop::parse("{}").unwrap();
-        let i = find(&l, "Sink");
-        assert_eq!(header(&l, i, &shop), "4  BASE  36 W x 34-1/2 H x 23-5/8 D  QTY 1");
-        assert_eq!(sheet_name(&l, find(&l, "Upper"), &shop), "(7) UPPER");
-        let r = Regions::for_sheet(&shop, [431.8, 279.4]);
-        let n = notes(&l, i, &shop, "s", &r, 8.0);
-        assert_eq!(n.len(), 6);
-        assert!(n[5]["content"].as_str().unwrap().contains("BACK WALL\n1-1/2\" = 1'-0\""), "{}", n[5]);
-        // every list hangs below the header, and stays above the region's floor
-        let y = |v: &Value| v["at"][1].as_f64().unwrap();
-        assert!(n[1..4].iter().all(|v| y(v) < r.header_at[1] && y(v) >= r.parts[1]), "{n:?}");
+        let k = kicks(&l, &shop);
+        assert!(!k.is_empty());
+        assert_eq!(k[0].mark, "TK1");
+        assert!(k.iter().all(|k| k.cabinets.iter().all(|&i| !l.cabinets[i].upper)));
+        assert!(k[0].parts.iter().all(|p| p.name.starts_with("PLINTH")), "{:?}", k[0].parts);
+        // its views hide everything of its cabinets but the kick
+        let (hide, bodies) = kick_hidden(&l, &k[0]);
+        assert!(hide.as_array().unwrap().iter().any(|p| p.as_array().unwrap().len() == 2), "{hide}");
+        let names: Vec<&str> = bodies.as_array().unwrap().iter().map(|b| b["body"].as_str().unwrap()).collect();
+        assert!(!names.iter().any(|n| n.contains("Plinth") || n.contains("Door")), "{names:?}");
+        assert!(names.iter().any(|n| n.ends_with("Side L")));
+    }
+
+    #[test]
+    fn counts_the_hardware() {
+        let l = kitchen();
+        let hw = hardware(&l, &l.cabinets[find(&l, "Upper")]);
+        assert_eq!(hw, [("HINGE PLATE".to_string(), 4), ("HINGE".to_string(), 4)]);
     }
 
     #[test]
@@ -608,8 +1051,20 @@ mod tests {
         let shop = Shop::parse("{}").unwrap();
         let out = assembly(&json!({"cabinets": "all"}), &shop, &mut run).unwrap();
         assert_eq!(out["already_there"], json!(["2 BASE"]));
-        assert_eq!(out["sheets"].as_array().unwrap().len(), 6);
-        assert_eq!(out["sheets"][0], json!({"sheet": "s1", "name": "1 TALL", "scale": "1:24"}));
+        let names: Vec<&str> = out["sheets"].as_array().unwrap().iter().map(|s| s["name"].as_str().unwrap()).collect();
+        assert_eq!(names, ["1 TALL", "3 DWR STACK 3", "4 BASE", "5 CORNER L", "6 DR / DWR", "(7) UPPER", "TK1 TOE KICK", "TK2 TOE KICK"]);
+        assert_eq!(out["sheets"][0], json!({"sheet": "s1", "name": "1 TALL", "qty": 1, "scale": "1:24"}));
+        // every sheet is made letter portrait, with no title block
+        let papers: Vec<&Value> = seen.iter().filter(|(c, _)| c == "drawing.sheet.add" || c == "drawing.sheet.set").map(|(_, a)| a).collect();
+        assert_eq!(papers.len(), 8);
+        assert!(papers.iter().all(|a| a["size"] == json!({"standard": "letter"}) && a["orientation"] == "portrait" && a["title_block"].is_null()));
+        // the toe kick's views hide its cabinets' other bodies
+        let tk: Vec<&Value> = seen.iter().filter(|(c, a)| c == "drawing.view.base" && a["hide_bodies"].is_array()).map(|(_, a)| a).collect();
+        assert_eq!(tk.len(), 4);
+        // material and item columns are on every cabinet sheet
+        let notes: Vec<&str> = seen.iter().filter(|(c, _)| c == "drawing.note.add").filter_map(|(_, a)| a["content"].as_str()).collect();
+        assert_eq!(notes.iter().filter(|n| n.starts_with("MATERIAL\n")).count(), 8);
+        assert!(notes.iter().any(|n| n.contains("QTY 1    ASSEMBLY SHEET 1 OF 9")), "{notes:?}");
         assert!(!seen.iter().any(|(c, _)| c == "selection.get"));
         let calls = seen.len();
         assert!(calls < 256, "{calls} host calls");

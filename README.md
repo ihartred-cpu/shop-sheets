@@ -1,6 +1,6 @@
 # Shop Sheets
 
-Shop drawing sheets for [SolidCraft](https://solidcraft.io), on your own title block. Model the cabinets with the [Woodwork](https://github.com/TomasDJo/solidcraft-woodwork) plugin, start a drawing from your template, and Shop Sheets fills it in: the job information, a numbered plan with run dimensions, a cabinet schedule, wall elevations, cabinet sections, and an assembly sheet for each cabinet.
+Shop drawing sheets for [SolidCraft](https://solidcraft.io), on your own title block. Model the cabinets with the [Woodwork](https://github.com/TomasDJo/solidcraft-woodwork) plugin, start a drawing from your template, and Shop Sheets fills it in: the job information, a numbered plan with run dimensions, a cabinet schedule, wall elevations, cabinet sections, and assembly sheets.
 
 ![A 24 x 36 sheet filled in by Shop Sheets](docs/sheet.png)
 
@@ -62,22 +62,24 @@ Choose which cabinets to cut:
 - **Selected**: the cabinets selected in the model (Ctrl for several).
 - **All**: every cabinet.
 
-Corner cabinets get no section. The sections are drawn at the shop's section scale (1-1/2" = 1'-0" by default), or a smaller one if they don't fit; the key elevations at the elevation scale or smaller. To draw them again, delete the sheet first.
+Corner cabinets get no section. The sections are drawn at the shop's section scale (1-1/2" = 1'-0" by default) and never smaller than `sections.smallest` (also 1-1/2" = 1'-0"). When they don't fit one sheet, the rest go on more sheets (`3.0 SECTIONS 2`, ...), each with the key elevations of its own walls. The key elevations are drawn at the elevation scale or smaller. To draw them again, delete the sheets first.
 
 ![Cabinet sections](docs/sections.png)
 
 ### Assembly sheets
 
-A sheet per cabinet for the people who build it, on the open drawing (start it from your 11 x 17 template). Choose **Selected** (the cabinets selected in the model, Ctrl for several) or **All**. Each sheet has:
+One letter-size (8.5 x 11, portrait) sheet for each different assembly, for the people who build it, laid out to the rules in [docs/assembly-sheet-rules.md](docs/assembly-sheet-rules.md). Choose **Selected** (the cabinets selected in the model, Ctrl for several) or **All**.
 
-- a header: the cabinet's number on the plan, its name, size and quantity (`4  BASE  36 W x 34-1/2 H x 23-5/8 D  QTY 1`);
-- its parts down the left, alike ones counted together (Door L and Door R are DOOR x 2);
-- an axo view of the cabinet alone, seen from its own front right, at the largest shop scale that fits, with its width, depth and height in true length;
-- its size, contents, wall and scale under the view.
+- **One sheet per assembly.** Cabinets that match (same name, size, contents, parts, materials and hardware) share a sheet. Its mark is their plan numbers (`1, 4, 6`) and QTY is how many there are in the job, even when only one is selected. A different finished end or material makes a different assembly.
+- **Toe kicks.** Each base run's toe kick (its cabinets' plinth or kick boards) gets its own sheet, `TK1`, `TK2`, with its parts, an axo and a top view of the kick alone. A cabinet's sheet leaves its kick out of the parts list and points to the TK sheet.
+- **Top to bottom:** the header (mark and one-line description on the left; job, size, `QTY 3    ASSEMBLY SHEET 2 OF 9`, wall and scale on the right), the views (an axo with width, depth and height, and the front), the parts list, the hardware, and notes.
+- **Parts list:** item, qty, part, material, size. Material is the thickness and the full material name from the model (`3/4 MAHOGANY`; a name that already starts with its thickness is kept as it is). A part with no material says so. Case parts come first, drawer boxes next, fronts last. Two rows of the same part in different materials say LEFT or RIGHT.
+- **Hardware:** counted from Woodwork's hardware bodies. If the model has none, the sheet says so.
+- **Text** is never smaller than 3/32 in. A full sheet gets smaller views, not smaller text.
 
-![An assembly sheet](docs/assembly-sheet.png)
+Not done yet, from the rules: exploded views with balloons, a side section on the sheet (use **Sections**), label and CNC sheet numbers (those live in Layflat Nest), sizes along the grain (no grain in the model yet), and tick marks on dimensions (needs a newer SolidCraft).
 
-The first sheet is used for the first cabinet if nothing is on it yet. The others are added after the last sheet and take its paper and title block. Running it again adds only the cabinets that have no sheet yet. The sheet names are the plan's numbers and names, so they match the plan.
+The first sheet is used if nothing is on it yet; the others are added after the last sheet. Each is set to letter portrait with no title block. Set `assembly.paper` to `"drawing"` to keep the drawing's own paper and title block instead. Running it again adds only the assemblies that have no sheet yet.
 
 **Title block:** a new sheet takes the title block of the sheet before it when the title block is a SolidCraft title block. A title block imported as lines (an SVG) stays on the first sheet only.
 
@@ -130,8 +132,8 @@ Positions are in mm from the sheet's lower-left corner.
 | `plan` | `{"scale": "1:12", "at_mm": [300, 380], "schedule_at_mm": [560, 470]}` | The plan's scale and where it goes, and where the schedule goes. |
 | `codes` | see `examples/arch-d/shop.json` | The words for base, tall, upper, drawer stack, door/drawer and corner cabinets, and the height (in inches) from which a cabinet counts as tall. |
 | `elevations` | `{"sheet": "2.0 ELEVATIONS", "scale": "1:16"}` | The elevations' sheet name and the largest scale they're drawn at. |
-| `sections` | `{"sheet": "3.0 SECTIONS", "scale": "1:8"}` | The sections' sheet name and the largest scale they're drawn at. |
-| `assembly` | laid out from the sheet's size | Where an assembly sheet puts things: `header_at_mm`, `parts_mm` and `picture_mm` (`[x0, y0, x1, y1]`), `specs_at_mm`, `cap_mm`, `header_cap_mm`. Any you leave out is laid out to keep clear of a title strip down the right edge. |
+| `sections` | `{"sheet": "3.0 SECTIONS", "scale": "1:8", "smallest": "1:8"}` | The sections' sheet name, the largest scale they're drawn at, and the smallest they may be drawn at before they go on more sheets. |
+| `assembly` | `{"paper": "letter", "margin_mm": 12, "cap_mm": 2.5, "header_cap_mm": 7}` | Assembly sheets: `letter` (8.5 x 11 portrait, no title block) or `drawing` (keep the drawing's paper), the margin (at least 0.4 in), the text height (at least 3/32 in) and the mark's height. |
 
 ## Using it
 
@@ -142,7 +144,7 @@ Positions are in mm from the sheet's lower-left corner.
 5. Run **Plan + schedule**. It draws on the open drawing, or on the design's last drawing if none is open.
 6. Run **Elevations** for the walls, on a sheet of their own.
 7. Run **Sections** for cabinet sections, on a sheet of their own.
-8. For assembly sheets, start another drawing from your 11 x 17 template, select the cabinets you want (or choose All in the form), and run **Assembly sheets**.
+8. For assembly sheets, start another drawing, select the cabinets you want (or choose All in the form), and run **Assembly sheets**. Each sheet is made letter size.
 
 How the plan sorts cabinets into runs:
 

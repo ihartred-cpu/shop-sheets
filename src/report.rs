@@ -56,7 +56,7 @@ pub struct Data {
 }
 
 /// A body's kind of part in its cabinet: `Door L` is a front, `Drawer 2 Left` a drawer box's.
-fn kind(part: &str) -> &'static str {
+pub fn kind(part: &str) -> &'static str {
     let words: Vec<&str> = part.split_whitespace().collect();
     match words.as_slice() {
         ["Door", ..] => "fronts",
