@@ -682,9 +682,9 @@ pub fn assembly(params: &Value, shop: &Shop, run: &mut Run) -> Result<Value, Str
         false => [first["size_mm"][0].as_f64().unwrap_or(431.8), first["size_mm"][1].as_f64().unwrap_or(279.4)],
     };
     let page = Page::for_sheet(shop, size, letter);
-    // fractions where the shop and the drawing are both in inches
-    let fractions = shop.units == "in" && drawing["units"]["fixed"]["unit"] == "in"
-        && [2, 4, 8, 16, 32, 64].contains(&shop.fraction);
+    // fractions wherever the shop works in inches: a new drawing for these sheets may not have
+    // its units set, and decimals (23.62) are no use in the shop
+    let fractions = shop.units == "in" && [2, 4, 8, 16, 32, 64].contains(&shop.fraction);
     let exists = |name: &str| sheets.iter().any(|s| s["name"] == name);
     let mut first_free = (first["views"].as_array().is_none_or(|v| v.is_empty()))
         .then(|| first["id"].as_str().unwrap_or_default().to_string());
