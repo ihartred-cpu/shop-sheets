@@ -1,7 +1,7 @@
 {
   "id": "shop-sheets",
   "name": "Shop Sheets",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Shop drawings on your own title block: job info, a numbered plan with a cabinet schedule, wall elevations, cabinet sections, assembly sheets, and report groups (cut lists, door and drawer lists, hardware, optimizer CSVs).",
   "capabilities": [
     "commands@0.2"

@@ -3,10 +3,10 @@
   "id": "shop-sheets",
   "name": "Shop Sheets",
   "kind": "plugin",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "licence": "MIT",
   "min_app_version": "0.64.0",
-  "summary": "Shop drawing sheets on your own title block: a numbered plan of your Woodwork cabinets with run dimensions and a cabinet schedule, wall elevations, cabinet sections, and an assembly sheet per cabinet.",
+  "summary": "Shop drawings on your own title block from Woodwork cabinets: plan and cabinet schedule, elevations, sections, assembly sheets, and reports (cut lists, door and drawer lists, optimizer CSVs).",
   "description": "README.md",
   "category": "productivity",
   "tags": [
@@ -17,10 +17,13 @@
     "kitchen",
     "drawings",
     "assembly sheets",
-    "sections"
+    "sections",
+    "reports",
+    "cut lists"
   ],
   "permissions": [
     "files:read",
+    "files:write",
     "commands:selection",
     "commands:component",
     "commands:model",
@@ -29,23 +32,27 @@
   ],
   "files": [
     {
-      "asset": "shop-sheets-0.5.0.zip",
+      "asset": "shop-sheets-0.6.0.zip",
       "role": "package"
     },
     {
-      "path": "docs/sheet.png",
+      "path": "docs/images/plan-sheet.png",
       "role": "image"
     },
     {
-      "path": "docs/plan-schedule.png",
+      "path": "docs/images/elevations.png",
       "role": "image"
     },
     {
-      "path": "docs/elevations.png",
+      "path": "docs/images/sections.png",
       "role": "image"
     },
     {
-      "path": "docs/sections.png",
+      "path": "docs/images/assembly-sheet.png",
+      "role": "image"
+    },
+    {
+      "path": "docs/images/report.png",
       "role": "image"
     }
   ]

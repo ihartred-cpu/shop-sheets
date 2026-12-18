@@ -68,19 +68,19 @@ pub struct Data {
 }
 
 /// A body's kind of part in its cabinet: `Door L` is a front, `Drawer 2 Left` a drawer box's,
-/// `Stile L` a face frame's, `Crown` a molding. (Woodwork's `Rail front` is a case rail.)
+/// `Face frame stile L` (Woodwork's face frame option) or `Stile L` a face frame's, `Crown` a
+/// molding. (Woodwork's `Rail front` is a case rail.)
 pub fn kind(part: &str) -> &'static str {
-    let words: Vec<&str> = part.split_whitespace().collect();
-    let first = words.first().map(|w| w.to_lowercase()).unwrap_or_default();
+    let lower = part.to_lowercase();
+    let words: Vec<&str> = lower.split_whitespace().collect();
     match words.as_slice() {
-        ["Door", ..] => "fronts",
-        ["Drawer", _, "Front"] => "fronts",
-        ["Drawer", ..] => "drawer_boxes",
-        ["Sled", ..] => "rollouts",
-        ["Face", "Frame", ..] | ["FF", ..] => "frames",
-        ["Light", "Rail", ..] | ["Light", "rail", ..] => "moldings",
-        _ if ["stile", "mullion"].contains(&first.as_str()) => "frames",
-        _ if ["crown", "molding", "moulding", "scribe", "shoe", "cove"].contains(&first.as_str()) => "moldings",
+        ["door", ..] => "fronts",
+        ["drawer", _, "front"] => "fronts",
+        ["drawer", ..] => "drawer_boxes",
+        ["sled", ..] => "rollouts",
+        ["face", "frame", ..] | ["ff", ..] | ["stile", ..] | ["mullion", ..] => "frames",
+        ["light", "rail", ..] | ["crown", ..] | ["molding", ..] | ["moulding", ..] | ["scribe", ..] | ["shoe", ..]
+        | ["cove", ..] => "moldings",
         _ => "case",
     }
 }

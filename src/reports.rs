@@ -309,6 +309,12 @@ mod tests {
         assert_eq!(report::stock("Maple Veneer", &shop), "panel");
         assert_eq!(report::stock("Poplar Ply", &shop), "board");
         assert_eq!(report::kind("Stile L"), "frames");
+        // Woodwork's face frame option names its parts this way
+        for p in ["Face frame stile L", "Face frame rail 1", "Face frame mullion 2"] {
+            assert_eq!(report::kind(p), "frames", "{p}");
+        }
+        assert_eq!(report::cut_name("Base", "Base Face frame rail 2", "Face frame rail 2"), "FACE FRAME RAIL");
+        assert_eq!(report::stock("Hard Maple", &shop), "board");
         assert_eq!(report::kind("Rail front"), "case");
         assert_eq!(report::kind("Crown"), "moldings");
     }
