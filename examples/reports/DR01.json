@@ -1,0 +1,17 @@
+{
+  "tag": "DR01",
+  "title": "Door list",
+  "description": "Every door and drawer front, cabinet by cabinet, with its size and material: the list to order or check fronts against.",
+  "table": "fronts",
+  "sort": ["cabinet", "front", "-length"],
+  "columns": [
+    {"field": "tag", "title": "CAB"},
+    {"field": "front", "title": "FRONT"},
+    {"field": "length", "title": "HEIGHT"},
+    {"field": "width", "title": "WIDTH"},
+    {"field": "thickness", "title": "THICK"},
+    {"field": "material", "title": "MATERIAL"}
+  ],
+  "paper": "letter",
+  "outputs": ["pdf", "csv"]
+}

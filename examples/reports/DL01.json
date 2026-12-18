@@ -1,0 +1,17 @@
+{
+  "tag": "DL01",
+  "title": "Drawer list",
+  "description": "Every drawer box by its outside size, alike ones counted together, with the cabinets each goes in.",
+  "table": "drawer_boxes",
+  "group_by": ["width", "height", "depth"],
+  "sort": ["-width", "-height", "-depth"],
+  "columns": [
+    {"field": "qty", "title": "QTY", "total": "count"},
+    {"field": "width", "title": "WIDTH"},
+    {"field": "height", "title": "HEIGHT"},
+    {"field": "depth", "title": "DEPTH"},
+    {"field": "cabinet", "title": "CABINETS", "total": "cabinets"}
+  ],
+  "paper": "letter",
+  "outputs": ["pdf", "csv"]
+}

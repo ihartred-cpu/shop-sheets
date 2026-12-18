@@ -1,0 +1,18 @@
+{
+  "tag": "RO01",
+  "title": "Rollout list",
+  "description": "Every rollout's parts by size, with the cabinets each goes in.",
+  "table": "rollouts",
+  "group_by": ["name", "length", "width", "thickness"],
+  "sort": ["name", "-length", "-width"],
+  "columns": [
+    {"field": "qty", "title": "QTY", "total": "count"},
+    {"field": "name", "title": "PART"},
+    {"field": "length", "title": "LENGTH"},
+    {"field": "width", "title": "WIDTH"},
+    {"field": "thickness", "title": "THICK"},
+    {"field": "cabinet", "title": "CABINETS", "total": "cabinets"}
+  ],
+  "paper": "letter",
+  "outputs": ["pdf", "csv"]
+}

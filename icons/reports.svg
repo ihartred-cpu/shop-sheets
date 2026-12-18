@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Reports</title>
+  <path d="M18 8L46 8L46 52L18 52Z" fill="#e2e8ef" stroke="#34465b" stroke-width="2.55" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M10 14L38 14L38 58L10 58Z" fill="#ffffff" stroke="#34465b" stroke-width="2.55" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M10 14L38 14L38 22L10 22Z" fill="#236ead" stroke="#34465b" stroke-width="2.55" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M15 29L33 29M15 36L33 36M15 43L33 43M15 50L27 50" fill="none" stroke="#8e9faf" stroke-width="2.2" stroke-linecap="round"/>
+  <path d="M42 30L56 30L56 58L42 58Z" fill="#b9ddf8" stroke="#34465b" stroke-width="2.55" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M46 50L46 54M49 44L49 54M52 38L52 54" fill="none" stroke="#236ead" stroke-width="2.2" stroke-linecap="round"/>
+</svg>

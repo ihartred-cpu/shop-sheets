@@ -1,0 +1,16 @@
+{
+  "tag": "MS01",
+  "title": "Material summary",
+  "description": "Each material in the job: its parts and their area (the parts' faces, before waste), to order sheets and lumber from.",
+  "table": "parts",
+  "group_by": ["material"],
+  "sort": ["stock", "material"],
+  "columns": [
+    {"field": "material", "title": "MATERIAL"},
+    {"field": "stock", "title": "STOCK"},
+    {"field": "qty", "title": "PARTS", "total": "count"},
+    {"field": "area", "title": "AREA (SQ FT)", "total": "sum"}
+  ],
+  "paper": "letter",
+  "outputs": ["pdf", "csv"]
+}

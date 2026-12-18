@@ -2,7 +2,7 @@
   "id": "shop-sheets",
   "name": "Shop Sheets",
   "version": "0.5.0",
-  "description": "Shop drawing sheets on your own title block: job info, a numbered plan with run dimensions and a cabinet schedule, wall elevations, cabinet sections, and letter-size assembly sheets with toe kicks.",
+  "description": "Shop drawings on your own title block: job info, a numbered plan with a cabinet schedule, wall elevations, cabinet sections, assembly sheets, and report groups (cut lists, door and drawer lists, hardware, optimizer CSVs).",
   "capabilities": [
     "commands@0.2"
   ],
@@ -19,7 +19,8 @@
           "plan",
           "elevations",
           "assembly",
-          "sections"
+          "sections",
+          "reports"
         ]
       }
     ],
@@ -259,6 +260,59 @@
             }
           }
         }
+      },
+      {
+        "name": "reports",
+        "effect": "edit",
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Reports"
+          },
+          {
+            "kind": "ribbon",
+            "name": "Reports"
+          }
+        ],
+        "input_schema": {
+          "x-solidcraft-icon": "icons/reports.svg",
+          "type": "object",
+          "x-solidcraft-field-order": "declared",
+          "x-solidcraft-preview": false,
+          "properties": {
+            "group": {
+              "type": "string",
+              "title": "Report group",
+              "enum": [
+                "Board Stock",
+                "Panel Stock",
+                "Hardware",
+                "Frame",
+                "Drawer",
+                "Door",
+                "Assembly"
+              ],
+              "default": "Panel Stock",
+              "description": "Prints every report in the group. Board Stock: board stock cut list, molding report. Panel Stock: door cut list, export to optimizer, panel stock cut list. Hardware: hardware, material summary. Frame: export to optimizer, face frame cut list. Drawer: drawer cut list, drawer list, rollout list. Door: doors and drawer fronts, door list. Assembly: assembly list, cut list by thickness. Your shop.json can change these lists."
+            },
+            "report": {
+              "type": "string",
+              "title": "Only this report",
+              "default": "",
+              "description": "A report's tag (PS01) to print it alone, or the name of a group your shop.json adds. Empty: the group above."
+            },
+            "cabinets": {
+              "type": "string",
+              "title": "Cabinets",
+              "enum": [
+                "all",
+                "selected"
+              ],
+              "default": "all",
+              "description": "All: the whole job. Selected: only the cabinets selected in the model (Ctrl for several)."
+            }
+          }
+        }
       }
     ],
     "permissions": {
@@ -266,7 +320,7 @@
         {
           "name": "shop",
           "read": true,
-          "write": false
+          "write": true
         }
       ]
     },

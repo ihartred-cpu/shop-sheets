@@ -1,0 +1,9 @@
+[
+  {"name": "Board Stock", "reports": ["BS01", "BS02"]},
+  {"name": "Panel Stock", "reports": ["DC01", "OPT1", "PS01"]},
+  {"name": "Hardware", "reports": ["HW01", "MS01"]},
+  {"name": "Frame", "reports": ["OPT2", "FF01"]},
+  {"name": "Drawer", "reports": ["DB01", "DL01", "RO01"]},
+  {"name": "Door", "reports": ["DF01", "DR01"]},
+  {"name": "Assembly", "reports": ["AS01", "CL01"]}
+]

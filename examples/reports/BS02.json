@@ -1,0 +1,20 @@
+{
+  "tag": "BS02",
+  "title": "Molding report",
+  "description": "Crown, light rail, scribe and other moldings: each profile and material, its pieces and its total length.",
+  "table": "parts",
+  "filter": {"kind": ["moldings"]},
+  "group_by": ["name", "material_name", "width", "thickness"],
+  "sort": ["name", "material_name"],
+  "columns": [
+    {"field": "name", "title": "MOLDING"},
+    {"field": "material_name", "title": "MATERIAL"},
+    {"field": "width", "title": "WIDTH"},
+    {"field": "thickness", "title": "THICK"},
+    {"field": "qty", "title": "PIECES", "total": "count"},
+    {"field": "length", "title": "TOTAL LENGTH", "total": "sum", "format": "feet"},
+    {"field": "cabinet", "title": "CABINETS", "total": "cabinets"}
+  ],
+  "paper": "letter",
+  "outputs": ["pdf", "csv"]
+}

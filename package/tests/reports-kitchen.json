@@ -1,0 +1,25 @@
+{
+  "entry": "reports",
+  "design": "kitchen.sc",
+  "params": {
+    "group": "Drawer"
+  },
+  "grants": {
+    "folders": [
+      {
+        "name": "shop",
+        "read": true,
+        "write": true,
+        "from": "shop"
+      }
+    ]
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "group": "Drawer",
+        "already_there": []
+      }
+    }
+  }
+}

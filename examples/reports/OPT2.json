@@ -1,0 +1,20 @@
+{
+  "tag": "OPT2",
+  "title": "Export to optimizer - frames",
+  "description": "The face frame parts as a CSV for a linear optimizer: decimal sizes, one row per size and material. Written to the shop folder's exports, no sheet.",
+  "table": "parts",
+  "filter": {"kind": ["frames"]},
+  "group_by": ["material_name", "thickness", "width", "length", "name"],
+  "sort": ["material_name", "-thickness", "-width", "-length"],
+  "columns": [
+    {"field": "qty", "title": "QTY", "total": "count"},
+    {"field": "length", "title": "LENGTH", "format": "decimal"},
+    {"field": "width", "title": "WIDTH", "format": "decimal"},
+    {"field": "thickness", "title": "THICKNESS", "format": "decimal"},
+    {"field": "material_name", "title": "MATERIAL"},
+    {"field": "name", "title": "PART"},
+    {"field": "cabinet", "title": "CABINETS", "total": "cabinets"}
+  ],
+  "paper": "letter",
+  "outputs": ["csv"]
+}

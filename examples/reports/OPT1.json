@@ -1,0 +1,20 @@
+{
+  "tag": "OPT1",
+  "title": "Export to optimizer - panels",
+  "description": "The sheet-goods parts as a CSV for a panel optimizer: decimal sizes, one row per size and material. Written to the shop folder's exports, no sheet.",
+  "table": "parts",
+  "filter": {"stock": ["panel"], "kind": ["case", "fronts", "drawer_boxes", "rollouts"]},
+  "group_by": ["material_name", "thickness", "length", "width", "name"],
+  "sort": ["material_name", "-thickness", "-length", "-width"],
+  "columns": [
+    {"field": "qty", "title": "QTY", "total": "count"},
+    {"field": "length", "title": "LENGTH", "format": "decimal"},
+    {"field": "width", "title": "WIDTH", "format": "decimal"},
+    {"field": "thickness", "title": "THICKNESS", "format": "decimal"},
+    {"field": "material_name", "title": "MATERIAL"},
+    {"field": "name", "title": "PART"},
+    {"field": "cabinet", "title": "CABINETS", "total": "cabinets"}
+  ],
+  "paper": "letter",
+  "outputs": ["csv"]
+}

@@ -52,6 +52,9 @@ pub struct Shop {
     pub uppercase: bool,
     /// Where an assembly sheet puts its parts (see `assembly::Regions`): null for the default.
     pub assembly: Value,
+    /// The Reports entry's settings: `panel_materials`, `board_materials`, `groups` (a group's
+    /// name and its report tags, in place of or beside the plugin's) and `csv_folder`.
+    pub reports: Value,
     /// The elevations' sheet name and their scale (the largest they start from).
     pub elevation_sheet: String,
     pub elevation_scale: String,
@@ -182,6 +185,7 @@ impl Shop {
             codes,
             uppercase: v["uppercase"].as_bool().unwrap_or(true),
             assembly: v["assembly"].clone(),
+            reports: v["reports"].clone(),
             elevation_sheet: text(&v["elevations"], "sheet", "2.0 ELEVATIONS"),
             elevation_scale: text(&v["elevations"], "scale", "1:16"),
             section_sheet: text(&v["sections"], "sheet", "3.0 SECTIONS"),

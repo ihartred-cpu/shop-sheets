@@ -38,9 +38,9 @@ pub const LETTER: [f64; 2] = [215.9, 279.4];
 /// The smallest text on a sheet: 3/32 in, on a capital.
 pub const MIN_CAP: f64 = 2.38;
 /// A note's line pitch, in text heights (measured on SolidCraft 0.64's sheets).
-const LINE: f64 = 1.667;
+pub const LINE: f64 = 1.667;
 /// The width of a capital, in text heights, for laying out columns.
-const CHAR: f64 = 0.95;
+pub const CHAR: f64 = 0.95;
 
 /// How a sheet is laid out: its size, margin and text heights, mm.
 #[derive(Debug, Clone, PartialEq)]
@@ -251,7 +251,7 @@ pub fn is_kick(own: &str) -> bool {
 
 fn order(own: &str) -> u8 {
     match crate::report::kind(own) {
-        "case" => 0,
+        "case" | "frames" | "moldings" => 0,
         "drawer_boxes" => 1,
         "rollouts" => 2,
         _ => 3,
@@ -464,7 +464,7 @@ fn round2(p: [f64; 2]) -> Value {
 /// Where a note of `lines` lines goes so that its first line hangs from `top`: SolidCraft
 /// places a note by the middle of its block of lines (measured: a 16-line list at 3.2 mm
 /// spans 80 mm round its `at`).
-fn hang(top: [f64; 2], lines: usize, cap: f64) -> [f64; 2] {
+pub fn hang(top: [f64; 2], lines: usize, cap: f64) -> [f64; 2] {
     [top[0], top[1] - lines as f64 * LINE * cap / 2.0]
 }
 

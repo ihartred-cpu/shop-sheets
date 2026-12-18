@@ -95,6 +95,40 @@ The plan above is drawn from this model:
 
 **Why you start the drawing yourself:** SolidCraft 0.64 lets no plugin read a drawing template or an image file. So you start each drawing from your template by hand (and place your logo), and Shop Sheets fills it in.
 
+### Reports
+
+Report groups as Cabinet Vision's Report Center has them. Pick a group and **Reports** prints every report in it: each report goes on letter sheets of its own at the end of the drawing (no title block, print or save them as PDF from there), and a report with a CSV output is also written to your shop folder's `exports/`. *Only this report* takes one tag (`PS01`) to print it alone, and *Cabinets: Selected* narrows every report to the cabinets selected.
+
+| Group | Reports |
+| --- | --- |
+| Board Stock | BS01 board stock cut list, BS02 molding report |
+| Panel Stock | DC01 door cut list, OPT1 export to optimizer (CSV only), PS01 panel stock cut list |
+| Hardware | HW01 hardware, MS01 material summary |
+| Frame | OPT2 export to optimizer (CSV only), FF01 face frame cut list |
+| Drawer | DB01 drawer cut list, DL01 drawer list, RO01 rollout list |
+| Door | DF01 doors and drawer fronts, DR01 door list |
+| Assembly | AS01 assembly list, CL01 cut list by thickness |
+
+**Board or panel stock** goes by each part's material in the model: a name with ply, MDF, melamine, particle, TFL, LPL, HPL, laminate, hardboard or veneer core in it is panel stock, any other named material is board stock (solid wood), and a part with no material is panel stock. **Face frames** are parts named Stile, Mullion or Face Frame; **moldings** are Crown, Molding, Scribe, Shoe, Cove and Light Rail. The optimizer CSVs give sizes as decimals.
+
+Your own reports and groups go in `shop.json` and the shop folder (see `examples/reports/` for every report's definition):
+
+```json
+"reports": {
+  "panel_materials": ["Maple Veneer"],
+  "board_materials": ["Poplar"],
+  "groups": [
+    {"name": "Door", "reports": ["DF01", "DR01", "VND1"]},
+    {"name": "Vendor orders", "reports": ["VND1"]}
+  ],
+  "csv_folder": "exports"
+}
+```
+
+A group of the same name as one of the plugin's takes its place; a new one is added after them: type its name in *Only this report*, since the dialog's list holds the plugin's groups. A tag that is not one of the plugin's is read from `reports/<TAG>.json` in your shop folder: copy one of the examples, give it your own tag, and change its title, columns, filter, sort and paper. That is how a door or drawer vendor's order form is made.
+
+A report sheet already in the drawing is left alone, so to print a report again after the model changed, delete its sheets first. Reports writes CSVs, so the shop folder needs write access: SolidCraft asks again when you update.
+
 ## Your shop folder
 
 The first time you install Shop Sheets, it asks for one folder, its **shop** folder. That folder holds your shop's own files, and the plugin reads nothing outside it. It writes nothing to it either.

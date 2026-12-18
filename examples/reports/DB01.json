@@ -1,0 +1,20 @@
+{
+  "tag": "DB01",
+  "title": "Drawer cut list",
+  "description": "The drawer box parts (sides, fronts, backs, bottoms), alike sizes counted together, a page per material.",
+  "table": "parts",
+  "filter": {"kind": ["drawer_boxes"]},
+  "group_by": ["material_name", "thickness", "length", "width", "name"],
+  "sort": ["material_name", "name", "-length", "-width"],
+  "page_by": "material_name",
+  "columns": [
+    {"field": "qty", "title": "QTY", "total": "count"},
+    {"field": "length", "title": "LENGTH"},
+    {"field": "width", "title": "WIDTH"},
+    {"field": "thickness", "title": "THICK"},
+    {"field": "name", "title": "PART"},
+    {"field": "cabinet", "title": "CABINETS", "total": "cabinets"}
+  ],
+  "paper": "letter",
+  "outputs": ["pdf", "csv"]
+}

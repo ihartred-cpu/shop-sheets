@@ -1,0 +1,20 @@
+{
+  "tag": "PS01",
+  "title": "Panel stock cut list",
+  "description": "Every sheet-goods part (case, drawer boxes, rollouts, slab fronts), alike sizes counted together, a page per material, longest first.",
+  "table": "parts",
+  "filter": {"stock": ["panel"], "kind": ["case", "fronts", "drawer_boxes", "rollouts"]},
+  "group_by": ["material_name", "thickness", "length", "width"],
+  "sort": ["material_name", "-thickness", "-length", "-width"],
+  "page_by": "material_name",
+  "columns": [
+    {"field": "qty", "title": "QTY", "total": "count"},
+    {"field": "length", "title": "LENGTH"},
+    {"field": "width", "title": "WIDTH"},
+    {"field": "thickness", "title": "THICK"},
+    {"field": "name", "title": "PART"},
+    {"field": "cabinet", "title": "CABINETS", "total": "cabinets"}
+  ],
+  "paper": "letter",
+  "outputs": ["pdf", "csv"]
+}

@@ -1,0 +1,24 @@
+{
+  "entry": "reports",
+  "design": "kitchen.sc",
+  "params": {
+    "group": "Panel Stock"
+  },
+  "grants": {
+    "folders": [
+      {
+        "name": "shop",
+        "read": true,
+        "write": true,
+        "from": "shop"
+      }
+    ]
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "group": "Panel Stock"
+      }
+    }
+  }
+}

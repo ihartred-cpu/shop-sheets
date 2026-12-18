@@ -1,0 +1,20 @@
+{
+  "tag": "DC01",
+  "title": "Door cut list",
+  "description": "Slab doors and drawer fronts cut from sheet goods, alike sizes counted together, a page per material.",
+  "table": "fronts",
+  "filter": {"stock": ["panel"]},
+  "group_by": ["material_name", "length", "width", "thickness"],
+  "sort": ["material_name", "-length", "-width"],
+  "page_by": "material_name",
+  "columns": [
+    {"field": "qty", "title": "QTY", "total": "count"},
+    {"field": "length", "title": "HEIGHT"},
+    {"field": "width", "title": "WIDTH"},
+    {"field": "thickness", "title": "THICK"},
+    {"field": "front", "title": "FRONT"},
+    {"field": "cabinet", "title": "CABINETS", "total": "cabinets"}
+  ],
+  "paper": "letter",
+  "outputs": ["pdf", "csv"]
+}

@@ -7,13 +7,16 @@ pub mod elevations;
 pub mod fmt;
 pub mod plan;
 pub mod report;
+pub mod reports;
 pub mod sections;
 pub mod sheet;
 pub mod shop;
 
 use serde_json::Value;
 
-/// Runs one app command (or `_read_shop`, the shop folder's `shop.json`) and returns its reply.
+/// Runs one app command and returns its reply. Two are the plugin's own: `_read_shop` reads a
+/// file of the shop folder (`{"path"}`, `shop.json` when none) as text, and `_write_shop` writes
+/// one (`{"path", "text"}`).
 pub type Run<'a> = dyn FnMut(&str, Value) -> Result<Value, String> + 'a;
 
 /// The settings a live preview uses: SolidCraft runs a dialog's preview with none of the
@@ -42,6 +45,7 @@ pub fn execute(entry: &str, params: &Value, run: &mut Run) -> Result<Value, Stri
         "assembly" => assembly::assembly(params, &shop, run),
         "elevations" => elevations::elevations(params, &shop, run),
         "sections" => sections::sections(params, &shop, run),
+        "reports" => reports::reports(params, &shop, run),
         other => Err(format!("no entry `{other}`")),
     }
 }
@@ -60,10 +64,16 @@ mod guest {
 
     fn run(command: &str, args: serde_json::Value) -> Result<serde_json::Value, String> {
         if command == "_read_shop" {
-            let bytes = craft::plugin::files::read_file(crate::shop::GRANT, crate::shop::FILE)
-                .map_err(|e| format!("{e:?}"))?;
-            let text = String::from_utf8(bytes).map_err(|_| "shop.json is not UTF-8".to_string())?;
+            let path = args["path"].as_str().unwrap_or(crate::shop::FILE);
+            let bytes = craft::plugin::files::read_file(crate::shop::GRANT, path).map_err(|e| format!("{e:?}"))?;
+            let text = String::from_utf8(bytes).map_err(|_| format!("{path} is not UTF-8"))?;
             return Ok(serde_json::Value::String(text));
+        }
+        if command == "_write_shop" {
+            let path = args["path"].as_str().ok_or("_write_shop: no path")?;
+            let text = args["text"].as_str().unwrap_or_default();
+            craft::plugin::files::write_file(crate::shop::GRANT, path, text.as_bytes()).map_err(|e| format!("{e:?}"))?;
+            return Ok(serde_json::Value::Null);
         }
         let reply = craft::plugin::commands::run(command, &args.to_string()).map_err(|e| match e {
             PluginError::CommandFailed(f) => format!("{}: {}", f.command, f.reason),

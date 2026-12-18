@@ -25,6 +25,16 @@ pub enum Field {
     Text(String),
     Count(i64),
     Length(f64),
+    /// An area in mm², written in square feet (or square metres in a metric shop).
+    Area(f64),
+}
+
+/// An area in the shop's units: square feet to a tenth, or square metres to a hundredth.
+pub fn area(mm2: f64, shop: &Shop) -> String {
+    match shop.units.as_str() {
+        "mm" => format!("{:.2}", mm2 / 1e6),
+        _ => format!("{:.1}", mm2 / (304.8 * 304.8)),
+    }
 }
 
 impl Field {
@@ -33,6 +43,7 @@ impl Field {
             Field::Text(t) => t.clone(),
             Field::Count(n) => n.to_string(),
             Field::Length(mm) => fmt::length(*mm, "mm", &shop.units, shop.fraction),
+            Field::Area(mm2) => area(*mm2, shop),
         }
     }
     fn key(&self) -> (f64, String) {
@@ -40,6 +51,7 @@ impl Field {
             Field::Text(t) => (0.0, t.clone()),
             Field::Count(n) => (*n as f64, String::new()),
             Field::Length(mm) => ((mm * 10.0).round() / 10.0, String::new()),
+            Field::Area(mm2) => (mm2.round(), String::new()),
         }
     }
 }
@@ -55,16 +67,64 @@ pub struct Data {
     pub tables: BTreeMap<&'static str, Vec<Row>>,
 }
 
-/// A body's kind of part in its cabinet: `Door L` is a front, `Drawer 2 Left` a drawer box's.
+/// A body's kind of part in its cabinet: `Door L` is a front, `Drawer 2 Left` a drawer box's,
+/// `Stile L` a face frame's, `Crown` a molding. (Woodwork's `Rail front` is a case rail.)
 pub fn kind(part: &str) -> &'static str {
     let words: Vec<&str> = part.split_whitespace().collect();
+    let first = words.first().map(|w| w.to_lowercase()).unwrap_or_default();
     match words.as_slice() {
         ["Door", ..] => "fronts",
         ["Drawer", _, "Front"] => "fronts",
         ["Drawer", ..] => "drawer_boxes",
         ["Sled", ..] => "rollouts",
+        ["Face", "Frame", ..] | ["FF", ..] => "frames",
+        ["Light", "Rail", ..] | ["Light", "rail", ..] => "moldings",
+        _ if ["stile", "mullion"].contains(&first.as_str()) => "frames",
+        _ if ["crown", "molding", "moulding", "scribe", "shoe", "cove"].contains(&first.as_str()) => "moldings",
         _ => "case",
     }
+}
+
+/// Words in a material's name that make it sheet goods (panel stock); any other named
+/// material is solid wood (board stock). A shop lists its own in `shop.json`'s
+/// `reports.panel_materials` and `reports.board_materials`, which come first.
+pub const PANEL_WORDS: [&str; 10] =
+    ["ply", "mdf", "melamine", "particle", "tfl", "lpl", "hpl", "laminate", "hardboard", "veneer core"];
+
+/// Whether a material is `panel` or `board` stock. A part with no material is panel stock, as
+/// Woodwork's cases are.
+pub fn stock(material: &str, shop: &Shop) -> &'static str {
+    let m = material.to_lowercase();
+    let listed = |key: &str| {
+        (shop.reports[key].as_array().into_iter().flatten())
+            .filter_map(Value::as_str)
+            .any(|w| !w.is_empty() && m.contains(&w.to_lowercase()))
+    };
+    if listed("board_materials") {
+        "board"
+    } else if listed("panel_materials") || m.trim().is_empty() || PANEL_WORDS.iter().any(|w| m.contains(w)) {
+        "panel"
+    } else {
+        "board"
+    }
+}
+
+/// A part's name as a cut list counts it: the assembly sheet's name, and for a drawer box's part
+/// its drawer's number dropped and its left and right called sides, so that every drawer's
+/// alike parts are one row: `Drawer 2 Left` is DRAWER SIDE.
+pub fn cut_name(cabinet: &str, body: &str, own: &str) -> String {
+    if let ["Drawer", _, "Front"] = own.split_whitespace().collect::<Vec<_>>().as_slice() {
+        return "DRAWER FRONT".into();
+    }
+    if kind(own) != "drawer_boxes" {
+        return crate::assembly::part_name(cabinet, body);
+    }
+    let rest: Vec<&str> = own.split_whitespace().skip(2).collect();
+    let rest = match rest.as_slice() {
+        ["Left"] | ["Right"] => "SIDE".to_string(),
+        r => r.join(" ").to_uppercase(),
+    };
+    format!("DRAWER {rest}").trim().to_string()
 }
 
 /// The drawer a drawer box's part belongs to: "Drawer 2".
@@ -111,39 +171,54 @@ impl Data {
                 a.insert(k.into(), Field::Count(c.params[k].as_i64().unwrap_or(0)));
             }
             t.get_mut("assemblies").unwrap().push(a);
-            let mut drawers: BTreeMap<String, Vec<[f64; 3]>> = BTreeMap::new();
+            let mut drawers: BTreeMap<String, Vec<plan::Box3>> = BTreeMap::new();
             for (name, b) in &c.bodies {
                 let own = name.strip_prefix(&*c.name).unwrap_or(name).trim().to_string();
                 let mut s = [0, 1, 2].map(|k| b[1][k] - b[0][k]);
                 s.sort_by(|x, y| y.total_cmp(x));
+                let material = c.materials.get(name).cloned().unwrap_or_default();
                 let mut p = Row::new();
                 base(&mut p);
                 p.insert("part".into(), text(own.clone()));
-                p.insert("name".into(), text(crate::assembly::part_name(&c.name, name)));
+                p.insert("name".into(), text(cut_name(&c.name, name, &own)));
                 p.insert("length".into(), Field::Length(s[0]));
                 p.insert("width".into(), Field::Length(s[1]));
                 p.insert("thickness".into(), Field::Length(s[2]));
+                p.insert("area".into(), Field::Area(s[0] * s[1]));
                 p.insert("kind".into(), text(kind(&own)));
+                p.insert("material".into(), text(crate::assembly::material(&material, s[2], shop)));
+                p.insert("material_name".into(), text(if material.is_empty() { "NO MATERIAL IN MODEL".into() } else { material.clone() }));
+                p.insert("stock".into(), text(stock(&material, shop).to_uppercase()));
                 p.insert("qty".into(), Field::Count(1));
                 if kind(&own) == "fronts" {
-                    t.get_mut("fronts").unwrap().push(p.clone());
+                    let mut f = p.clone();
+                    let front = if own.starts_with("Door") { "DOOR" } else { "DRAWER FRONT" };
+                    f.insert("front".into(), text(front));
+                    t.get_mut("fronts").unwrap().push(f);
                 }
                 if let Some(d) = drawer_of(&own).filter(|_| kind(&own) == "drawer_boxes") {
-                    drawers.entry(d).or_default().push(s);
+                    drawers.entry(d).or_default().push(*b);
                 }
                 if kind(&own) == "rollouts" {
                     t.get_mut("rollouts").unwrap().push(p.clone());
                 }
                 t.get_mut("parts").unwrap().push(p);
             }
-            // a drawer box's size: the box round its parts is not known from their sizes
-            // alone, so it is its widest, longest and tallest part's sizes until Woodwork
-            // gives drawers as rows
-            for (d, sizes) in drawers {
+            // a drawer box's size: the box round its parts, its width along the cabinet's
+            // width, its depth front to back, until Woodwork gives drawers as rows
+            for (d, boxes) in drawers {
+                let n = boxes.len();
+                let Some(u) = plan::union(boxes.into_iter()) else { continue };
+                let (dx, dy) = (u[1][0] - u[0][0], u[1][1] - u[0][1]);
+                let (w, dp) = if c.u[0].abs() > c.u[1].abs() { (dx, dy) } else { (dy, dx) };
                 let mut r = Row::new();
                 base(&mut r);
                 r.insert("drawer".into(), text(d.to_uppercase()));
-                r.insert("parts".into(), Field::Count(sizes.len() as i64));
+                r.insert("parts".into(), Field::Count(n as i64));
+                r.insert("width".into(), Field::Length(w));
+                r.insert("height".into(), Field::Length(u[1][2] - u[0][2]));
+                r.insert("depth".into(), Field::Length(dp));
+                r.insert("qty".into(), Field::Count(1));
                 t.get_mut("drawer_boxes").unwrap().push(r);
             }
         }
@@ -175,6 +250,25 @@ pub struct Column {
     /// In a grouped report: `sum`, `count`, `first` (the default) or `cabinets`, CV's
     /// Cabinet (QTY) list: "1 (2), 3".
     pub total: String,
+    /// `decimal`: a length as a plain number in the shop's units (inches to 3 places, mm to
+    /// 1), for a CSV an optimizer reads; `feet`: a length in feet and inches, for molding runs.
+    pub format: String,
+}
+
+/// A value as a column writes it.
+pub fn show_as(f: &Field, format: &str, shop: &Shop) -> String {
+    match (f, format) {
+        (Field::Length(mm), "decimal") => match shop.units.as_str() {
+            "mm" => format!("{:.1}", mm),
+            _ => format!("{:.3}", mm / 25.4),
+        },
+        (Field::Length(mm), "feet") if shop.units != "mm" => {
+            let inches = (mm / 25.4 * 16.0).round() / 16.0;
+            let feet = (inches / 12.0).floor();
+            format!("{}'-{}\"", feet, fmt::inches(inches - feet * 12.0, shop.fraction))
+        }
+        _ => f.show(shop),
+    }
 }
 
 /// A report definition, as `reports/<TAG>.json` holds it.
@@ -223,7 +317,11 @@ impl Report {
             if !["first", "sum", "count", "cabinets"].contains(&total.as_str()) {
                 return Err(bad(&format!("columns[{i}].total"), "first, sum, count or cabinets"));
             }
-            columns.push(Column { field, title, total });
+            let format = c["format"].as_str().unwrap_or("").to_string();
+            if !["", "decimal", "feet"].contains(&format.as_str()) {
+                return Err(bad(&format!("columns[{i}].format"), "decimal or feet"));
+            }
+            columns.push(Column { field, title, total, format });
         }
         if columns.is_empty() {
             return Err(bad("columns", "at least one column"));
@@ -299,7 +397,7 @@ pub fn run(r: &Report, data: &Data, shop: &Shop, cabinets: Option<&[i64]>) -> Ou
         });
         by_cab
             && r.filter.iter().all(|(k, vals)| {
-                row.get(k).is_some_and(|f| vals.iter().any(|v| *v == f.show(shop) || *v == f.key().1))
+                row.get(k).is_some_and(|f| vals.iter().any(|v| v.eq_ignore_ascii_case(&f.show(shop)) || v.eq_ignore_ascii_case(&f.key().1)))
             })
     };
     let mut rows: Vec<&Row> = rows.iter().filter(|row| matches(row)).collect();
@@ -335,10 +433,19 @@ pub fn run(r: &Report, data: &Data, shop: &Shop, cabinets: Option<&[i64]>) -> Ou
         let vals: Vec<&Field> = g.iter().filter_map(|row| row.get(&c.field)).collect();
         match c.total.as_str() {
             "count" => g.len().to_string(),
-            "sum" => {
-                let n: i64 = vals.iter().map(|f| if let Field::Count(n) = f { *n } else { 0 }).sum();
-                n.to_string()
-            }
+            "sum" => match vals.first() {
+                Some(Field::Length(_)) => {
+                    let mm: f64 = vals.iter().map(|f| if let Field::Length(l) = f { *l } else { 0.0 }).sum();
+                    show_as(&Field::Length(mm), &c.format, shop)
+                }
+                Some(Field::Area(_)) => {
+                    area(vals.iter().map(|f| if let Field::Area(a) = f { *a } else { 0.0 }).sum(), shop)
+                }
+                _ => {
+                    let n: i64 = vals.iter().map(|f| if let Field::Count(n) = f { *n } else { 0 }).sum();
+                    n.to_string()
+                }
+            },
             "cabinets" => {
                 let ns: Vec<i64> = g.iter().filter_map(|row| match row.get("cabinet") {
                     Some(Field::Count(n)) => Some(*n),
@@ -346,7 +453,7 @@ pub fn run(r: &Report, data: &Data, shop: &Shop, cabinets: Option<&[i64]>) -> Ou
                 }).collect();
                 cabinet_list(&ns)
             }
-            _ => vals.first().map_or(String::new(), |f| f.show(shop)),
+            _ => vals.first().map_or(String::new(), |f| show_as(f, &c.format, shop)),
         }
     };
     let mut pages: Vec<(String, Vec<Vec<String>>)> = Vec::new();
@@ -396,6 +503,18 @@ pub fn system() -> Vec<Report> {
         include_str!("../examples/reports/DF01.json"),
         include_str!("../examples/reports/HW01.json"),
         include_str!("../examples/reports/AS01.json"),
+        include_str!("../examples/reports/BS01.json"),
+        include_str!("../examples/reports/BS02.json"),
+        include_str!("../examples/reports/DC01.json"),
+        include_str!("../examples/reports/PS01.json"),
+        include_str!("../examples/reports/OPT1.json"),
+        include_str!("../examples/reports/OPT2.json"),
+        include_str!("../examples/reports/FF01.json"),
+        include_str!("../examples/reports/MS01.json"),
+        include_str!("../examples/reports/DB01.json"),
+        include_str!("../examples/reports/DL01.json"),
+        include_str!("../examples/reports/RO01.json"),
+        include_str!("../examples/reports/DR01.json"),
     ]
     .iter()
     .map(|t| Report::parse(t).expect("a system report parses"))
@@ -490,13 +609,52 @@ mod tests {
     }
 
     #[test]
+    fn sorts_stock_and_sizes_drawers() {
+        let shop = Shop::parse("{}").unwrap();
+        let mut l = kitchen();
+        let i = l.cabinets.iter().position(|c| c.name == "Sink").unwrap();
+        for (n, _) in l.cabinets[i].bodies.clone() {
+            let m = if n.contains("Door") { "Hard Maple" } else { "3/4 Maple Plywood" };
+            l.cabinets[i].materials.insert(n, m.into());
+        }
+        let d = Data::build(&l, &shop, &json!({}), &hardware());
+        let get = |tag: &str| system().into_iter().find(|r| r.tag == tag).unwrap();
+        let bs = run(&get("BS01"), &d, &shop, None);
+        assert_eq!(bs.pages.len(), 1);
+        assert_eq!(bs.pages[0].0, "Hard Maple");
+        assert!(bs.pages[0].1.iter().all(|r| r[4] == "DOOR"), "{:?}", bs.pages);
+        // the material summary adds up each material's area
+        let ms = run(&get("MS01"), &d, &shop, None);
+        let ply = ms.pages[0].1.iter().find(|r| r[0] == "3/4 MAPLE PLYWOOD").unwrap();
+        assert_eq!(ply[1], "PANEL");
+        assert!(ply[3].parse::<f64>().unwrap() > 10.0, "{ply:?}");
+        // a drawer box's outside size, and the optimizer's decimals
+        let dl = run(&get("DL01"), &d, &shop, None);
+        assert!(dl.pages[0].1.iter().all(|r| !r[1].is_empty() && !r[2].is_empty() && !r[3].is_empty()), "{:?}", dl.pages);
+        let opt = run(&get("OPT1"), &d, &shop, None);
+        assert!(opt.pages[0].1.iter().all(|r| r[1].contains('.') && !r[1].contains('-')), "{:?}", opt.pages);
+        let mut long = Row::new();
+        long.insert("length".into(), Field::Length(25.4 * 30.0));
+        assert_eq!(show_as(&long["length"], "feet", &shop), "2'-6\"");
+        // every drawer's alike parts are one row
+        assert_eq!(cut_name("Base 2", "Base 2 Drawer 3 Left", "Drawer 3 Left"), "DRAWER SIDE");
+        assert_eq!(cut_name("Base 2", "Base 2 Drawer 1 Box back", "Drawer 1 Box back"), "DRAWER BOX BACK");
+        assert_eq!(cut_name("Base 2", "Base 2 Drawer 1 Front", "Drawer 1 Front"), "DRAWER FRONT");
+        let db = run(&get("DB01"), &d, &shop, None);
+        let rows: usize = db.pages.iter().map(|(_, p)| p.len()).sum();
+        assert!(rows < 12, "{:?}", db.pages);
+    }
+
+    #[test]
     fn the_system_reports_run() {
         let (d, shop) = data();
         let all = system();
-        assert_eq!(all.iter().map(|r| r.tag.as_str()).collect::<Vec<_>>(), ["CL01", "DF01", "HW01", "AS01"]);
+        assert_eq!(all.len(), 16);
+        // the test kitchen has no solid wood, face frames, moldings or rollouts
+        let none_here = ["BS01", "BS02", "OPT2", "FF01", "RO01"];
         for r in &all {
             let out = run(r, &d, &shop, None);
-            assert!(!out.pages.is_empty(), "{} is empty", r.tag);
+            assert_eq!(out.pages.is_empty(), none_here.contains(&r.tag.as_str()), "{}: {:?}", r.tag, out.pages);
         }
         assert_eq!(cabinet_list(&[3, 1, 1, 2]), "1 (2), 2, 3");
         assert_eq!(listing(&all, &["HW01".into()])[2]["user"], true);

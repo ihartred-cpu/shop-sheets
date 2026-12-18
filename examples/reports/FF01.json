@@ -1,0 +1,20 @@
+{
+  "tag": "FF01",
+  "title": "Face frame cut list",
+  "description": "Stiles, rails and mullions of the face frames, alike sizes counted together, a page per material.",
+  "table": "parts",
+  "filter": {"kind": ["frames"]},
+  "group_by": ["material_name", "thickness", "width", "length", "name"],
+  "sort": ["material_name", "-width", "-length"],
+  "page_by": "material_name",
+  "columns": [
+    {"field": "qty", "title": "QTY", "total": "count"},
+    {"field": "length", "title": "LENGTH"},
+    {"field": "width", "title": "WIDTH"},
+    {"field": "thickness", "title": "THICK"},
+    {"field": "name", "title": "PART"},
+    {"field": "cabinet", "title": "CABINETS", "total": "cabinets"}
+  ],
+  "paper": "letter",
+  "outputs": ["pdf", "csv"]
+}
