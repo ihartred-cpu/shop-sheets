@@ -6,20 +6,20 @@
   "version": "0.6.0",
   "licence": "MIT",
   "min_app_version": "0.64.0",
-  "summary": "Shop drawings on your own title block from Woodwork cabinets: plan and cabinet schedule, elevations, sections, assembly sheets, and reports (cut lists, door and drawer lists, optimizer CSVs).",
+  "summary": "Shop drawings from Woodwork cabinets on your own title block: plan and schedule, elevations, sections, assembly sheets, cut lists and other reports.",
   "description": "README.md",
   "category": "productivity",
   "tags": [
     "woodworking",
     "cabinets",
-    "shop drawings",
-    "title block",
+    "shop-drawings",
+    "title-block",
     "kitchen",
     "drawings",
-    "assembly sheets",
+    "assembly-sheets",
     "sections",
     "reports",
-    "cut lists"
+    "cut-lists"
   ],
   "permissions": [
     "files:read",
